@@ -1,5 +1,5 @@
-/* Finanças na Estrada — service worker (offline + instalável) */
-const CACHE = "financas-na-estrada-v2";
+/* Finanças na Estrada — service worker (offline + instalável + notificações) */
+const CACHE = "financas-na-estrada-v3";
 const ARQUIVOS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
@@ -10,6 +10,27 @@ self.addEventListener("activate", e => {
     caches.keys()
       .then(chaves => Promise.all(chaves.filter(k => k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
+  );
+});
+self.addEventListener("push", e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = {}; }
+  const titulo = d.titulo || "Finanças na Estrada";
+  e.waitUntil(self.registration.showNotification(titulo, {
+    body: d.texto || "",
+    icon: "icon-192.png",
+    badge: "icon-192.png",
+    data: { url: d.url || "./" }
+  }));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const destino = (e.notification.data && e.notification.data.url) || "./";
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => {
+      for (const c of cs) { if ("focus" in c) return c.focus(); }
+      return self.clients.openWindow(destino);
+    })
   );
 });
 self.addEventListener("fetch", e => {

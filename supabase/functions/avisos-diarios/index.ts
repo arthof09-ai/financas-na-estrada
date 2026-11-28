@@ -1,0 +1,105 @@
+// Finanças na Estrada — avisos diários (fase 2)
+// Corre 1x por dia (agendado pelo pg_cron às 08:00 America/Recife = 11:00 UTC):
+// para cada usuário, vê cartões e compromissos a 0–5 dias do vencimento e ainda
+// não pagos neste ciclo, e manda Web Push para as inscrições dele.
+// Segredos (Edge Function secrets): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY,
+// VAPID_SUBJECT (mailto:...). SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY já
+// existem no ambiente das Edge Functions.
+import { createClient } from "npm:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3.6.7";
+
+function hojeRecife(): Date {
+  return new Date(new Date().toLocaleString("en-US", { timeZone: "America/Recife" }));
+}
+function isoData(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+// Espelho fiel da função proximoVencimento do app (mesmas regras):
+// devolve a data deste ciclo (ou do próximo, se este já foi pago), quantos
+// dias faltam e o estado: "hoje" | "perto" (<=5) | "ok" | "atrasado".
+function proximoVencimento(diaVenc: number, hojeISO: string, pagoCiclo: string | null) {
+  const diasNoMes = (m: string) => { const [y, mm] = m.split("-").map(Number); return new Date(y, mm, 0).getDate(); };
+  const diff = (a: string, b: string) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 86400000);
+  const p2 = (n: number) => String(n).padStart(2, "0");
+  const mes = hojeISO.slice(0, 7);
+  const dueEste = mes + "-" + p2(Math.min(diaVenc, diasNoMes(mes)));
+  if (pagoCiclo === mes) {
+    const [y, mm] = mes.split("-").map(Number);
+    const proxDate = new Date(y, mm, 1);
+    const prox = proxDate.getFullYear() + "-" + p2(proxDate.getMonth() + 1);
+    const due = prox + "-" + p2(Math.min(diaVenc, diasNoMes(prox)));
+    return { data: due, dias: diff(hojeISO, due), estado: "ok", pago: true };
+  }
+  if (hojeISO <= dueEste) {
+    const dias = diff(hojeISO, dueEste);
+    return { data: dueEste, dias, estado: dias === 0 ? "hoje" : (dias <= 5 ? "perto" : "ok"), pago: false };
+  }
+  return { data: dueEste, dias: -diff(dueEste, hojeISO), estado: "atrasado", pago: false };
+}
+function textoVencimento(nome: string, v: { data: string; dias: number; estado: string }, extra: string): string | null {
+  const dm = `${v.data.slice(8, 10)}/${v.data.slice(5, 7)}`;
+  if (v.estado === "atrasado") return `${nome} venceu em ${dm} e ainda não foi marcado como pago${extra}.`;
+  if (v.estado === "hoje") return `${nome} vence HOJE (${dm})${extra}.`;
+  if (v.estado === "perto") return `${nome} vence em ${v.dias} dia(s) (${dm})${extra}.`;
+  return null;
+}
+const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+Deno.serve(async (req) => {
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  if (req.headers.get("Authorization") !== `Bearer ${serviceKey}`) {
+    return new Response("sem permissao", { status: 401 });
+  }
+  webpush.setVapidDetails(
+    Deno.env.get("VAPID_SUBJECT")!,
+    Deno.env.get("VAPID_PUBLIC_KEY")!,
+    Deno.env.get("VAPID_PRIVATE_KEY")!,
+  );
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey);
+  const hojeISO = isoData(hojeRecife());
+  let enviados = 0, usuarios = 0;
+
+  const { data: estados, error: e1 } = await sb.from("estados").select("user_id, estado");
+  if (e1) return new Response("erro estados: " + e1.message, { status: 500 });
+  const { data: inscricoes, error: e2 } = await sb.from("inscricoes_push").select("user_id, endpoint, p256dh, auth");
+  if (e2) return new Response("erro inscricoes: " + e2.message, { status: 500 });
+  const porUsuario = new Map<string, typeof inscricoes>();
+  for (const i of inscricoes ?? []) {
+    const arr = porUsuario.get(i.user_id) ?? [];
+    arr.push(i); porUsuario.set(i.user_id, arr);
+  }
+
+  for (const linha of estados ?? []) {
+    const subs = porUsuario.get(linha.user_id);
+    if (!subs || subs.length === 0) continue;
+    const S = linha.estado ?? {};
+    const avisos: string[] = [];
+    for (const c of S.cartoes ?? []) {
+      const v = proximoVencimento(c.vencDia, hojeISO, c.pagoCiclo ?? null);
+      const t = textoVencimento(`💳 ${c.nome}`, v, c.fatura ? " — fatura de " + BRL.format(c.fatura) : "");
+      if (t) avisos.push(t);
+    }
+    for (const c of S.compromissos ?? []) {
+      if (c.tipo === "receita") continue;
+      const v = proximoVencimento(c.vencDia, hojeISO, c.pagoCiclo ?? null);
+      const t = textoVencimento(`📌 ${c.nome}`, v, c.valor ? " — " + BRL.format(c.valor) : "");
+      if (t) avisos.push(t);
+    }
+    if (avisos.length === 0) continue;
+    usuarios++;
+    const payload = JSON.stringify({ titulo: "Finanças na Estrada — vencimento perto", texto: avisos.join(" ") });
+    for (const s of subs) {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload);
+        enviados++;
+      } catch (err) {
+        const codigo = (err as { statusCode?: number }).statusCode;
+        if (codigo === 404 || codigo === 410) {
+          await sb.from("inscricoes_push").delete().eq("endpoint", s.endpoint);
+        }
+      }
+    }
+  }
+  return new Response(JSON.stringify({ ok: true, usuarios, enviados }), { headers: { "Content-Type": "application/json" } });
+});

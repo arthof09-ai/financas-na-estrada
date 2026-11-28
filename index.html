@@ -106,6 +106,11 @@ table.semana tfoot td{font-weight:800;border-top:2px solid var(--verde);border-b
 details.ano{margin-top:8px}
 details.ano summary{cursor:pointer;font-weight:700;padding:6px 0}
 input[type=file]{display:none}
+#telaLogin{position:fixed;inset:0;background:#f3f4f6;z-index:200;display:flex;align-items:center;justify-content:center;padding:20px}
+#telaLogin[hidden]{display:none}
+.login-caixa{background:#fff;border-radius:18px;padding:28px 22px;max-width:360px;width:100%;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.12)}
+.login-icone{font-size:44px}
+.login-caixa h1{font-size:22px;margin:8px 0}
 </style>
 </head>
 <body>
@@ -121,7 +126,17 @@ input[type=file]{display:none}
   <section class="tela" id="tela-contas"></section>
   <section class="tela" id="tela-metas"></section>
   <section class="tela" id="tela-perfil"></section>
+  <section class="tela" id="tela-dev"></section>
 </main>
+<div id="telaLogin" hidden>
+  <div class="login-caixa">
+    <div class="login-icone">💰</div>
+    <h1>Finanças na Estrada</h1>
+    <p>Entre com a sua conta Google para ver os seus dados. Cada pessoa vê só os seus.</p>
+    <button class="btn" id="btnLoginGoogle" type="button">Entrar com Google</button>
+    <p class="pequeno" id="loginErro"></p>
+  </div>
+</div>
 
 <div id="fundoFolha"></div>
 <div id="folha" role="dialog" aria-modal="true"></div>
@@ -134,6 +149,7 @@ input[type=file]{display:none}
 <div id="toast"></div>
 <input type="file" id="inputImport" accept="application/json,.json">
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
 /* ================= utilidades ================= */
@@ -168,11 +184,15 @@ const FONTES = {
   uber99:   { nome: "Uber/99",  icone: "🚗" },
   hforte:   { nome: "H. Forte (empresa)", icone: "🏢" },
   pirulito: { nome: "Pirulito", icone: "🍭" },
-  bolo:     { nome: "Bolo de pote", icone: "🍰" },
+  bolo:     { get nome() { return nomeProdutoTitulo(); }, icone: "🍰" },
   outros:   { nome: "Outros",   icone: "📦" },
   gasto:    { nome: "Gasto",    icone: "🧾" }
 };
 const ORDEM_FONTES = ["uber99", "hforte", "pirulito", "bolo", "outros"];
+/* produto personalizável (fase 2): a categoria interna continua "bolo";
+   só os rótulos seguem o nome que o usuário cadastrou no Perfil */
+function nomeProduto() { const n = ((S.settings && S.settings.produtoNome) || "").trim(); return n || "bolo de pote"; }
+function nomeProdutoTitulo() { const n = nomeProduto(); return n.charAt(0).toUpperCase() + n.slice(1); }
 
 /* ================= núcleo de cálculo (regras da casa) ================= */
 // === CORE INICIO ===
@@ -289,7 +309,7 @@ function juntarRecordes(base, calc) {
 const CHAVE = "financasNaEstrada.v1";
 function estadoVazio() {
   return {
-    settings: { metaMes: 0, diasPlanejados: 24, precoBolo: 10, bancoBolo: "", pluggyId: "", pluggySecret: "" },
+    settings: { metaMes: 0, diasPlanejados: 24, precoBolo: 10, bancoBolo: "", pluggyId: "", pluggySecret: "", produtoNome: "bolo de pote", produtoAtivo: true },
     lancamentos: [],   // {id, data, hora, fonte, valor, nota, estado:'confirmado'|'pendente', vendaId?, pixId?}
     pix: [],           // {id, data, hora, valor, restante, nota}
     vendasBolo: [],    // {id, data, hora, qtd, acrescimo, valor, pagamento:'dinheiro'|'pix', estado:'confirmada'|'aguardando'|'casada'}
@@ -305,7 +325,7 @@ function estadoVazio() {
   };
 }
 let S = estadoVazio();
-function guardar() { try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) { toast("Não consegui guardar no aparelho (armazenamento cheio?)"); } }
+function guardar() { try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) { toast("Não consegui guardar no aparelho (armazenamento cheio?)"); } agendarUploadNuvem(); }
 function carregar() {
   try {
     const raw = localStorage.getItem(CHAVE);
@@ -433,6 +453,7 @@ const SECOES = [
   { id: "metas", titulo: "🎯 Metas" },
   { id: "perfil", titulo: "👤 Perfil" }
 ];
+let SECOES_ATIVAS = SECOES;
 const UI = { secao: "hoje", dia: hojeISO() };
 let toastTimer = null;
 function toast(msg) {
@@ -442,14 +463,14 @@ function toast(msg) {
 function irPara(secao) {
   UI.secao = secao;
   $("#menuSecoes").classList.remove("aberto");
-  $("#tituloSecao").textContent = SECOES.find(s => s.id === secao).titulo;
+  $("#tituloSecao").textContent = SECOES_ATIVAS.find(s => s.id === secao).titulo;
   $$("#menuSecoes button").forEach(b => b.classList.toggle("ativa", b.dataset.secao === secao));
   $$("section.tela").forEach(s => s.classList.toggle("ativa", s.id === "tela-" + secao));
   render();
   window.scrollTo(0, 0);
 }
 function render() {
-  ({ hoje: renderHoje, lancamentos: renderLancamentos, contas: renderContas, metas: renderMetas, perfil: renderPerfil })[UI.secao]();
+  ({ hoje: renderHoje, lancamentos: renderLancamentos, contas: renderContas, metas: renderMetas, perfil: renderPerfil, dev: renderDev })[UI.secao]();
 }
 /* ---------- modal genérico ---------- */
 function abrirModal(html) { $("#modal").innerHTML = html; $("#modal").classList.add("aberto"); $("#fundoModal").classList.add("aberto"); }
@@ -530,7 +551,7 @@ function renderHoje() {
     <div class="linha"><span>Saiu</span><span class="valor-neg">${fmt(soma.saiu)}</span></div>
     <h2 style="margin-top:12px">De onde veio</h2>
     ${ORDEM_FONTES.map(f => porFonte[f] ? `<div class="linha"><span>${FONTES[f].icone} ${FONTES[f].nome}</span><span class="valor-pos">${fmt(porFonte[f])}</span></div>` : "").join("") || '<div class="vazio">Nada lançado neste dia ainda. Toque no + para começar.</div>'}
-    ${boloAguard.filter(v => v.data === dia).length ? `<div class="pequeno" style="margin-top:8px">🍰 Vendas de bolo a aguardar o Pix: <b>${fmt(boloAguard.filter(v => v.data === dia).reduce((a, v) => a + v.valor, 0))}</b> (entra na diária quando o Pix cair)</div>` : ""}
+    ${boloAguard.filter(v => v.data === dia).length ? `<div class="pequeno" style="margin-top:8px">🍰 Vendas de ${nomeProduto()} a aguardar o Pix: <b>${fmt(boloAguard.filter(v => v.data === dia).reduce((a, v) => a + v.valor, 0))}</b> (entra na diária quando o Pix cair)</div>` : ""}
   </div>
   ${meta ? `<div class="grupo">
     <h2>🎯 Meta de hoje</h2>
@@ -574,10 +595,10 @@ function tentarCasamento(venda) {
   if (!cand.length) return false;
   const p = cand[0];
   if (Math.abs(horaMin(p.hora) - horaMin(venda.hora)) > 120) return false;
-  aplicarPartePix(p, "bolo", venda.valor, `Bolo de pote — casou com a venda das ${venda.hora} (${venda.qtd} un.)`);
+  aplicarPartePix(p, "bolo", venda.valor, `${nomeProdutoTitulo()} — casou com a venda das ${venda.hora} (${venda.qtd} un.)`);
   venda.estado = "casada";
   guardar();
-  toast(`🍰➡️💠 Venda de bolo das ${venda.hora} casou com o Pix de ${fmt(p.valor)}!`);
+  toast(`🍰➡️💠 Venda de ${nomeProduto()} das ${venda.hora} casou com o Pix de ${fmt(p.valor)}!`);
   return true;
 }
 function horaMin(h) { if (!h) return 12 * 60; const [a, b] = h.split(":").map(Number); return (a || 0) * 60 + (b || 0); }
@@ -587,9 +608,9 @@ function tentarCasamentoParaPix(p) {
   for (const v of vendas) {
     if (p.restante < v.valor - 1e-9) break;
     if (Math.abs(horaMin(v.hora) - horaMin(p.hora)) > 120) continue;
-    aplicarPartePix(p, "bolo", v.valor, `Bolo de pote — casou com a venda das ${v.hora} (${v.qtd} un.)`);
+    aplicarPartePix(p, "bolo", v.valor, `${nomeProdutoTitulo()} — casou com a venda das ${v.hora} (${v.qtd} un.)`);
     v.estado = "casada";
-    toast(`🍰➡️💠 O Pix das ${p.hora} casou com a venda de bolo das ${v.hora}!`);
+    toast(`🍰➡️💠 O Pix das ${p.hora} casou com a venda de ${nomeProduto()} das ${v.hora}!`);
   }
   guardar();
 }
@@ -621,11 +642,11 @@ function renderLancamentos() {
       </div>`).join("") : '<div class="vazio">Nenhum Pix à espera. 🎉</div>'}
   </div>
   ${vendasAguard.length ? `<div class="grupo">
-    <h2>🍰 Vendas de bolo a aguardar o Pix</h2>
+    <h2>🍰 Vendas de ${nomeProduto()} a aguardar o Pix</h2>
     ${vendasAguard.map(v => `<div class="linha">
       <span><b>${fmt(v.valor)}</b> · ${v.qtd} un.<br><span class="pequeno">${rotuloDia(v.data)} · ${esc(v.hora)}</span></span>
       <button class="btn peq sec" data-bolo-chegou="${v.id}">O Pix caiu</button></div>`).join("")}
-    <div class="pequeno">Estas vendas ainda <b>não</b> contam na diária — só quando o Pix cair. Para o <b>recorde do bolo</b>, já contam. 🍰</div>
+    <div class="pequeno">Estas vendas ainda <b>não</b> contam na diária — só quando o Pix cair. Para o <b>recorde do produto</b>, já contam. 🍰</div>
   </div>` : ""}
   <div class="grupo">
     <h2>🧾 Todos os lançamentos</h2>
@@ -692,9 +713,9 @@ function dividirPix(id) {
 }
 function boloPixChegou(vendaId) {
   const v = S.vendasBolo.find(x => x.id === vendaId); if (!v) return;
-  confirmar("O Pix do bolo caiu?", `Confirmar a venda de ${fmt(v.valor)} (${v.qtd} un., ${rotuloDia(v.data)} às ${v.hora}) como recebida? Ela entra na diária desse dia.`, "Confirmar", () => {
-    S.lancamentos.push({ id: uid(), data: v.data, hora: v.hora, fonte: "bolo", valor: v.valor, nota: `Bolo de pote — ${v.qtd} un. (Pix confirmado por você)`, estado: "confirmado", vendaId: v.id });
-    v.estado = "casada"; guardar(); toast("Venda de bolo confirmada ✓"); render();
+  confirmar(`O Pix do ${nomeProduto()} caiu?`, `Confirmar a venda de ${fmt(v.valor)} (${v.qtd} un., ${rotuloDia(v.data)} às ${v.hora}) como recebida? Ela entra na diária desse dia.`, "Confirmar", () => {
+    S.lancamentos.push({ id: uid(), data: v.data, hora: v.hora, fonte: "bolo", valor: v.valor, nota: `${nomeProdutoTitulo()} — ${v.qtd} un. (Pix confirmado por você)`, estado: "confirmado", vendaId: v.id });
+    v.estado = "casada"; guardar(); toast("Venda confirmada ✓"); render();
   });
 }
 function editarLancamento(id) {
@@ -868,7 +889,7 @@ function formComp(id) {
 /* ================= tela METAS ================= */
 function blocoRecorde(titulo, R) {
   if (!R) return "";
-  const fontesRec = [["uber99", "🚗 Diária Uber/99"], ["bolo", "🍰 Diária de bolo"], ["hforte", "🏢 Diária empresa"], ["pirulito", "🍭 Diária pirulito"], ["outros", "📦 Diária outros"]];
+  const fontesRec = [["uber99", "🚗 Diária Uber/99"], ["bolo", `🍰 Diária de ${nomeProduto()}`], ["hforte", "🏢 Diária empresa"], ["pirulito", "🍭 Diária pirulito"], ["outros", "📦 Diária outros"]];
   let h = `<h2 style="margin-top:14px">${titulo}</h2>`;
   for (const [f, nome] of fontesRec) {
     const r = R.porFonte[f]; if (!r) continue;
@@ -916,7 +937,7 @@ function renderMetas() {
     <h2>🏆 Recordes</h2>
     ${blocoRecorde("Gerais", rec.geral) || '<div class="vazio">Os recordes nascem dos seus lançamentos e da importação dos seus dados.</div>'}
     ${anosRec.map(a => `<details class="ano"><summary>Recordes de ${a}</summary>${blocoRecorde("", rec.porAno[a])}</details>`).join("")}
-    <div class="pequeno" style="margin-top:8px">Os recordes atualizam-se <b>sozinhos</b>, cada categoria por si: um dia pode bater só o recorde do bolo e ele sobe sem mexer nos outros. Os recordes antigos guardados nunca se apagam — só são batidos.</div>
+    <div class="pequeno" style="margin-top:8px">Os recordes atualizam-se <b>sozinhos</b>, cada categoria por si: um dia pode bater só o recorde do produto e ele sobe sem mexer nos outros. Os recordes antigos guardados nunca se apagam — só são batidos.</div>
     ${S.recordesBase.length ? `<div style="margin-top:8px"><button class="btn peq sec" id="editRecordesBase">Ajustar recordes guardados</button></div>` : ""}
   </div>`;
   $("#editMeta").onclick = () => {
@@ -939,7 +960,7 @@ function renderMetas() {
   };
   const btnRB = $("#editRecordesBase");
   if (btnRB) btnRB.onclick = () => {
-    const nomes = { diaria_uber: "Diária Uber/99", diaria_bolo: "Diária bolo", diaria_empresa: "Diária empresa", diaria_total: "Diária total", semana: "Semana", mes: "Mês", per_km: "R$/km" };
+    const nomes = { diaria_uber: "Diária Uber/99", diaria_bolo: `Diária de ${nomeProduto()}`, diaria_empresa: "Diária empresa", diaria_total: "Diária total", semana: "Semana", mes: "Mês", per_km: "R$/km" };
     abrirModal(`<h3>🏆 Recordes guardados</h3>
       <p class="pequeno">Estes valores vieram da sua planilha antiga. Eles são a base: os lançamentos podem batê-los, nunca apagá-los.</p>
       ${S.recordesBase.map((r, i) => `<div class="linha"><span>${nomes[r.tipo] || esc(r.tipo)}${r.escopo !== "geral" ? " (" + esc(r.escopo) + ")" : ""}<br><span class="pequeno">${esc(r.rotulo)}</span></span>
@@ -957,8 +978,10 @@ function renderPerfil() {
   $("#tela-perfil").innerHTML = `
   <div class="grupo">
     <h2>⚙️ Configurações</h2>
-    <div class="campo"><label>Preço base do bolo de pote (R$)</label><input id="pPrecoBolo" type="number" inputmode="decimal" step="0.01" value="${S.settings.precoBolo}"></div>
-    <div class="campo"><label>Banco do bolo (o Pix do bolo cai neste banco)</label><input id="pBancoBolo" type="text" maxlength="40" value="${esc(S.settings.bancoBolo)}" placeholder="Ex.: Inter"></div>
+    <div class="campo"><label>Nome do seu produto</label><input id="pProdutoNome" type="text" maxlength="30" value="${esc(S.settings.produtoNome || "bolo de pote")}" placeholder="Ex.: bolo de pote, brigadeiro"></div>
+    <div class="campo"><label>Preço base do produto (R$)</label><input id="pPrecoBolo" type="number" inputmode="decimal" step="0.01" value="${S.settings.precoBolo}"></div>
+    <div class="campo"><label>Banco do produto (o Pix do produto cai neste banco)</label><input id="pBancoBolo" type="text" maxlength="40" value="${esc(S.settings.bancoBolo)}" placeholder="Ex.: Inter"></div>
+    <label class="pequeno" style="display:flex;gap:8px;align-items:center;margin:6px 0 10px"><input id="pProdutoAtivo" type="checkbox" ${S.settings.produtoAtivo ? "checked" : ""} style="width:20px;height:20px"> Vendo um produto (mostra o botão de venda no +)</label>
     <button class="btn" id="pSalvarCfg">Guardar configurações</button>
   </div>
   <div class="grupo">
@@ -968,9 +991,19 @@ function renderPerfil() {
     <div class="campo"><label>Client Secret</label><input id="pPluggySecret" type="password" value="${esc(S.settings.pluggySecret)}" placeholder="••••••••"></div>
     <button class="btn" id="pSalvarPluggy">Guardar chaves</button>
   </div>
+  ${FASE2 && sessao ? `<div class="grupo">
+    <h2>👤 A sua conta</h2>
+    <p class="pequeno">Entrou como <b>${esc(sessao.user.email || "")}</b>. Os seus dados ficam guardados na nuvem, na sua conta — entram em qualquer aparelho onde você entrar com o seu Google.</p>
+    <button class="btn sec" id="pSair">Sair da conta</button>
+  </div>
+  <div class="grupo">
+    <h2>🔔 Notificações</h2>
+    <p class="pequeno">Aviso no celular quando um cartão ou compromisso estiver a 0–5 dias do vencimento.</p>
+    <button class="btn" id="pAtivarPush">Ativar notificações</button>
+  </div>` : ""}
   <div class="grupo">
     <h2>💾 Os seus dados</h2>
-    <p class="pequeno">Os dados vivem <b>neste aparelho</b>, dentro do navegador. Faça backup de vez em quando e guarde o ficheiro num lugar seguro.</p>
+    <p class="pequeno">${FASE2 ? "Os dados vivem <b>na sua conta</b> (nuvem) e uma cópia fica neste aparelho. O backup em ficheiro continua disponível, por segurança." : "Os dados vivem <b>neste aparelho</b>, dentro do navegador. Faça backup de vez em quando e guarde o ficheiro num lugar seguro."}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn" id="pImportar">📥 Importar meus dados</button>
       <button class="btn sec" id="pExportar">📤 Exportar backup</button>
@@ -980,13 +1013,17 @@ function renderPerfil() {
   </div>
   <div class="grupo">
     <h2>Sobre</h2>
-    <p class="pequeno">Finanças na Estrada — o seu controle de ganhos: Uber/99, empresa, pirulito e bolo de pote, cada fonte no seu lugar. Feito para si, sem contas nem mensalidades. Versão 1 (dados neste aparelho).</p>
+    <p class="pequeno">Finanças na Estrada — o seu controle de ganhos: Uber/99, empresa, pirulito e ${nomeProduto()}, cada fonte no seu lugar. Feito para si, sem mensalidades. Versão ${FASE2 ? "2 (com login e nuvem)" : "1 (dados neste aparelho)"}.</p>
   </div>`;
   $("#pSalvarCfg").onclick = () => {
     S.settings.precoBolo = r2(parseFloat(($("#pPrecoBolo").value || "10").replace(",", ".")) || 10);
     S.settings.bancoBolo = $("#pBancoBolo").value.trim();
-    guardar(); toast("Configurações guardadas ✓");
+    S.settings.produtoNome = $("#pProdutoNome").value.trim() || "bolo de pote";
+    S.settings.produtoAtivo = $("#pProdutoAtivo").checked;
+    guardar(); toast("Configurações guardadas ✓"); render();
   };
+  if ($("#pSair")) $("#pSair").onclick = () => confirmar("Sair da conta?", "Você volta a entrar com o Google quando quiser. Os dados ficam guardados na sua conta.", "Sair", sairDaConta);
+  if ($("#pAtivarPush")) $("#pAtivarPush").onclick = ativarPush;
   $("#pSalvarPluggy").onclick = () => {
     S.settings.pluggyId = $("#pPluggyId").value.trim();
     S.settings.pluggySecret = $("#pPluggySecret").value.trim();
@@ -1008,7 +1045,7 @@ function folhaFontes() {
       <button class="fonte-btn" data-f="uber99">🚗 Uber/99<small>corridas dos apps</small></button>
       <button class="fonte-btn" data-f="hforte">🏢 Empresa<small>H. Forte</small></button>
       <button class="fonte-btn" data-f="pirulito">🍭 Pirulito<small>corrida particular</small></button>
-      <button class="fonte-btn" data-f="bolo">🍰 Vendi um bolo<small>bolo de pote</small></button>
+      ${S.settings.produtoAtivo ? `<button class="fonte-btn" data-f="bolo">🍰 Vendi um ${nomeProduto()}<small>o seu produto</small></button>` : ""}
       <button class="fonte-btn" data-f="pix">💠 Pix recebido<small>para classificar depois</small></button>
       <button class="fonte-btn" data-f="outros">📦 Outros<small>outro ganho</small></button>
       <button class="fonte-btn" data-f="gasto">🧾 Gasto<small>dinheiro que saiu</small></button>
@@ -1062,10 +1099,10 @@ function folhaValor(fonte) {
 }
 function folhaBolo() {
   const base = S.settings.precoBolo || 10;
-  abrirFolha(`<h3>🍰 Vendi um bolo</h3>
-    <div class="campo"><label>Quantos bolos?</label>
+  abrirFolha(`<h3>🍰 Vendi um ${nomeProduto()}</h3>
+    <div class="campo"><label>Quantidade</label>
       <div class="qtd-ctl"><button type="button" id="bMenos">−</button><b id="bQtd">1</b><button type="button" id="bMais">+</button></div></div>
-    <div class="campo"><label>Acréscimo por bolo (vender acima de ${fmt(base)})</label>
+    <div class="campo"><label>Acréscimo por unidade (vender acima de ${fmt(base)})</label>
       <div class="valores-rapidos" id="bAcr" style="grid-template-columns:repeat(4,1fr)">
         ${[0, 2, 5, 10].map(v => `<button type="button" data-a="${v}" class="${v === 0 ? "sel" : ""}">+ R$ ${v}</button>`).join("")}
       </div></div>
@@ -1089,7 +1126,7 @@ function folhaBolo() {
     S.vendasBolo.push(venda);
     if (forma === "dinheiro") {
       guardar();
-      guardarLancamento({ id: uid(), data, hora, fonte: "bolo", valor, nota: `Bolo de pote — ${qtd} un. (dinheiro)`, estado: "confirmado", vendaId: venda.id }, false);
+      guardarLancamento({ id: uid(), data, hora, fonte: "bolo", valor, nota: `${nomeProdutoTitulo()} — ${qtd} un. (dinheiro)`, estado: "confirmado", vendaId: venda.id }, false);
     } else {
       guardar(); fecharFolha();
       if (!tentarCasamento(venda)) toast(`Venda anotada 🍰 ${fmt(valor)} — entra na diária quando o Pix cair.`);
@@ -1133,6 +1170,97 @@ function fecharDia() {
     guardar(); fecharModal(); toast("Dia fechado ✓ Bom descanso!"); render();
   };
 }
+/* ================= fase 2: nuvem, login e notificações ================= */
+const SUPABASE_URL = "";
+const SUPABASE_ANON_KEY = "";
+const VAPID_PUBLIC_KEY = "BKymQOjdxhvIIQwuHTa9zMJMMQ2d7clF7ZIl-9otTxnAriTFI4w1L-NXj2gx7i9jPyMddF2SrftrUt1bqw5u4rE";
+const DONO_EMAIL = "arth.of.09@gmail.com";
+const FASE2 = SUPABASE_URL.length > 0;
+let sb = null, sessao = null, nuvemPronta = false, timerUpload = null;
+
+function iniciarNuvem() {
+  if (!FASE2 || !window.supabase) return;
+  try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch (e) { sb = null; }
+}
+function estadoTemDados() {
+  return S.lancamentos.length > 0 || S.contas.length > 0 || S.cartoes.length > 0 || S.compromissos.length > 0 || (S.settings.metaMes || 0) > 0 || S.historico.length > 0;
+}
+function agendarUploadNuvem() {
+  if (!sb || !sessao || !nuvemPronta) return;
+  clearTimeout(timerUpload);
+  timerUpload = setTimeout(subirNuvem, 1200);
+}
+async function subirNuvem() {
+  if (!sb || !sessao) return;
+  try {
+    await sb.from("estados").upsert({ user_id: sessao.user.id, estado: S, atualizado_em: new Date().toISOString() }, { onConflict: "user_id" });
+  } catch (e) { /* sem rede agora: fica no aparelho e tenta no próximo guardar */ }
+}
+async function sincronizarEntrada() {
+  // a nuvem manda: se já há estado guardado na conta, é ele que vale
+  try {
+    const { data, error } = await sb.from("estados").select("estado").eq("user_id", sessao.user.id).maybeSingle();
+    if (!error && data && data.estado) {
+      const base = estadoVazio();
+      S = Object.assign(base, data.estado);
+      S.settings = Object.assign(base.settings, (data.estado && data.estado.settings) || {});
+      try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) {}
+    } else if (estadoTemDados()) {
+      nuvemPronta = true;
+      await subirNuvem();
+      return;
+    }
+  } catch (e) { /* sem rede: segue com o que está no aparelho */ }
+  nuvemPronta = true;
+}
+function mostrarLogin() {
+  $("#telaLogin").hidden = false;
+  $("#btnLoginGoogle").onclick = async () => {
+    $("#loginErro").textContent = "";
+    const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
+    if (error) $("#loginErro").textContent = "Não consegui abrir o login agora. Confira a internet e tente de novo.";
+  };
+}
+async function sairDaConta() { try { await sb.auth.signOut(); } catch (e) {} location.reload(); }
+function urlB64ParaUint8(b64) {
+  const padStr = "=".repeat((4 - b64.length % 4) % 4);
+  const base = (b64 + padStr).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base);
+  const arr = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+  return arr;
+}
+async function ativarPush() {
+  if (!sb || !sessao) { toast("Entre com o Google primeiro."); return; }
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) { toast("Este navegador não suporta notificações."); return; }
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") { toast("As notificações ficaram desligadas (permissão negada)."); return; }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ParaUint8(VAPID_PUBLIC_KEY) });
+    const j = sub.toJSON();
+    const { error } = await sb.from("inscricoes_push").upsert({ user_id: sessao.user.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: "endpoint" });
+    if (error) throw error;
+    toast("Notificações ativadas ✓");
+  } catch (e) { toast("Não consegui ativar agora. Tente de novo."); }
+}
+/* ---------- aba do desenvolvedor (só aparece para o dono) ---------- */
+async function renderDev() {
+  const el = $("#tela-dev");
+  el.innerHTML = `<div class="grupo"><h2>🛠️ Desenvolvedor — resumo de todos</h2><p class="pequeno">A carregar…</p></div>`;
+  try {
+    const { data, error } = await sb.rpc("dono_resumo");
+    if (error) throw error;
+    const linhas = (data || []).map(u => {
+      const fontes = u.por_fonte ? Object.entries(u.por_fonte).map(([f, v]) => `${(FONTES[f] || {}).icone || ""} ${fmt(v)}`).join(" · ") : "";
+      return `<div class="linha"><span>${esc(u.email || "")}<br><span class="pequeno">${u.dias_trabalhados} dia(s) trabalhado(s) no mês · último lançamento: ${u.ultimo_lancamento ? dataCurta(u.ultimo_lancamento) : "—"}${fontes ? "<br>" + esc(fontes) : ""}</span></span><span class="valor-pos">${fmt(u.total_mes)}</span></div>`;
+    }).join("");
+    el.innerHTML = `<div class="grupo"><h2>🛠️ Desenvolvedor — resumo de todos</h2><p class="pequeno">Mês atual: quantos dias cada um trabalhou, quanto fez e quando foi o último lançamento.</p>${linhas || '<div class="vazio">Ainda ninguém entrou.</div>'}</div>`;
+  } catch (e) {
+    el.innerHTML = `<div class="grupo"><h2>🛠️ Desenvolvedor</h2><p class="pequeno">Não consegui carregar o resumo agora (sem rede?). Tente de novo daqui a pouco.</p></div>`;
+  }
+}
+
 /* ================= arranque ================= */
 async function aplicarLinkSetup() {
   if (!location.hash.startsWith("#setup=")) return false;
@@ -1149,10 +1277,23 @@ async function aplicarLinkSetup() {
   } catch (e) { return false; }
 }
 async function iniciar() {
+  iniciarNuvem();
+  if (sb) {
+    try { const r = await sb.auth.getSession(); sessao = r.data.session; } catch (e) { sessao = null; }
+    if (!sessao) {
+      if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+      mostrarLogin();
+      return;
+    }
+  }
   const veioDoLink = await aplicarLinkSetup();
   if (!veioDoLink) carregar();
+  if (sb && sessao) await sincronizarEntrada();
+  SECOES_ATIVAS = (sessao && sessao.user && sessao.user.email === DONO_EMAIL)
+    ? SECOES.concat([{ id: "dev", titulo: "🛠️ Desenvolvedor" }])
+    : SECOES;
   const menu = $("#menuSecoes");
-  menu.innerHTML = SECOES.map(s => `<button type="button" data-secao="${s.id}">${s.titulo}</button>`).join("");
+  menu.innerHTML = SECOES_ATIVAS.map(s => `<button type="button" data-secao="${s.id}">${s.titulo}</button>`).join("");
   $$("#menuSecoes button").forEach(b => b.onclick = () => irPara(b.dataset.secao));
   $("#btnSecao").onclick = () => menu.classList.toggle("aberto");
   $("#btnMais").onclick = folhaFontes;
