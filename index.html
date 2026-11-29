@@ -269,6 +269,28 @@ function proximoVencimento(diaVenc, hoje, pagoCiclo) {
   }
   return { due: dueEste, ciclo: mes, dias: -diffDias(dueEste, hoje), pago: false, estado: "atrasado" };
 }
+/* Diferença em meses entre dois ciclos "AAAA-MM" (b − a). */
+function diffMeses(a, b) { const [y1, m1] = a.split("-").map(Number); const [y2, m2] = b.split("-").map(Number); return (y2 - y1) * 12 + (m2 - m1); }
+/* Vencimento de um compromisso, com parcelas quando existirem (v9).
+   Parcelado: { parcelasTotal, inicioCiclo } — a parcela de um ciclo é
+   diffMeses(inicioCiclo, ciclo) + 1. Antes do início, a 1.ª parcela é o
+   próximo vencimento, sem atraso nenhum (a Casa só começa em dez/2026 —
+   a v8 cobrava novembro, que não existe). Depois da última paga:
+   quitado, não vence nem avisa mais. Sem parcelas: igual a sempre. */
+function vencimentoCompromisso(c, hoje) {
+  const v = proximoVencimento(c.vencDia, hoje, c.pagoCiclo);
+  const total = c.parcelasTotal || 0, ini = c.inicioCiclo || null;
+  if (!total || !ini) return { ...v, parcela: null, total: 0, quitado: false, futura: false };
+  const parcDe = ciclo => diffMeses(ini, ciclo) + 1;
+  if (c.pagoCiclo && parcDe(c.pagoCiclo) >= total && parcDe(v.ciclo) > total)
+    return { due: null, ciclo: v.ciclo, dias: null, pago: true, estado: "quitado", parcela: total, total, quitado: true, futura: false };
+  if (v.ciclo < ini) {
+    const due = ini + "-" + pad(Math.min(c.vencDia, diasNoMes(ini)));
+    const dias = diffDias(hoje, due);
+    return { due, ciclo: ini, dias, pago: false, estado: dias === 0 ? "hoje" : (dias <= 5 ? "perto" : "ok"), parcela: 1, total, quitado: false, futura: true };
+  }
+  return { ...v, parcela: Math.min(total, parcDe(v.ciclo)), total, quitado: false, futura: false };
+}
 /* Recordes ao vivo a partir dos totais diários por fonte.
    linhas: [{data, fonte, total}] só de ganhos CONFIRMADOS.
    boloExtra: [{data, total}] vendas de bolo a aguardar Pix — contam SÓ para o recorde do bolo.
@@ -544,17 +566,20 @@ function avisosVencimento() {
   for (const c of S.cartoes) {
     const v = proximoVencimento(c.vencDia, hoje, c.pagoCiclo);
     if (v.pago) continue;
-    if (v.estado === "atrasado") out.push({ nivel: "vermelho", html: `💳 A fatura do <b>${esc(c.nome)}${c.final ? " final " + esc(c.final) : ""}</b> venceu dia ${dataCurta(v.due)} (${fmt(c.fatura)}). Se já pagou, marque como paga em Contas.` });
-    else if (v.estado === "hoje") out.push({ nivel: "vermelho", html: `💳 A fatura do <b>${esc(c.nome)}${c.final ? " final " + esc(c.final) : ""}</b> vence <b>HOJE</b> (${fmt(c.fatura)}).` });
-    else if (v.estado === "perto") out.push({ nivel: "amarelo", html: `💳 A fatura do <b>${esc(c.nome)}${c.final ? " final " + esc(c.final) : ""}</b> vence em <b>${v.dias} dia${v.dias === 1 ? "" : "s"}</b> (${fmt(c.fatura)}).` });
+    const acao = { tipo: "cartao", id: c.id, rotulo: "✓ Já paguei" };
+    if (v.estado === "atrasado") out.push({ nivel: "vermelho", acao, html: `💳 A fatura do <b>${esc(c.nome)}${c.final ? " final " + esc(c.final) : ""}</b> venceu dia ${dataCurta(v.due)} (${fmt(c.fatura)}).` });
+    else if (v.estado === "hoje") out.push({ nivel: "vermelho", acao, html: `💳 A fatura do <b>${esc(c.nome)}${c.final ? " final " + esc(c.final) : ""}</b> vence <b>HOJE</b> (${fmt(c.fatura)}).` });
+    else if (v.estado === "perto") out.push({ nivel: "amarelo", acao, html: `💳 A fatura do <b>${esc(c.nome)}${c.final ? " final " + esc(c.final) : ""}</b> vence em <b>${v.dias} dia${v.dias === 1 ? "" : "s"}</b> (${fmt(c.fatura)}).` });
   }
   for (const c of S.compromissos) {
-    const v = proximoVencimento(c.vencDia, hoje, c.pagoCiclo);
+    const v = vencimentoCompromisso(c, hoje);
     if (v.pago) continue;
     const nome = esc(c.nome);
-    if (v.estado === "atrasado") out.push({ nivel: "vermelho", html: `🏠 <b>${nome}</b> (${fmt(c.valor)}) venceu dia ${dataCurta(v.due)}. Se já resolveu, marque como pago em Contas.` });
-    else if (v.estado === "hoje") out.push({ nivel: "vermelho", html: `🏠 <b>${nome}</b> (${fmt(c.valor)}) vence <b>HOJE</b>.` });
-    else if (v.estado === "perto") out.push({ nivel: "amarelo", html: `🏠 <b>${nome}</b> (${fmt(c.valor)}) vence em <b>${v.dias} dia${v.dias === 1 ? "" : "s"}</b>.` });
+    const parc = v.parcela ? ` · parcela <b>${v.parcela} de ${v.total}</b>` : "";
+    const acao = { tipo: "comp", id: c.id, rotulo: c.tipo === "receita" ? "✓ Já recebi" : "✓ Já paguei" };
+    if (v.estado === "atrasado") out.push({ nivel: "vermelho", acao, html: `🏠 <b>${nome}</b> (${fmt(c.valor)})${parc} venceu dia ${dataCurta(v.due)}.` });
+    else if (v.estado === "hoje") out.push({ nivel: "vermelho", acao, html: `🏠 <b>${nome}</b> (${fmt(c.valor)})${parc} vence <b>HOJE</b>.` });
+    else if (v.estado === "perto") out.push({ nivel: "amarelo", acao, html: `🏠 <b>${nome}</b> (${fmt(c.valor)})${parc} vence em <b>${v.dias} dia${v.dias === 1 ? "" : "s"}</b>.` });
   }
   return out;
 }
@@ -631,7 +656,7 @@ function renderHoje() {
   </div>` : `<div class="grupo"><h2>🎯 Meta de hoje</h2><div class="vazio">Você ainda não definiu a meta do mês. Defina em <b>Metas</b> para eu calcular a sua diária.</div></div>`}
   <div class="grupo"><h2>🗓️ Semana</h2>${semHtml}</div>
   ${(avisos.length || pixPend.length) ? `<div class="grupo"><h2>🔔 Avisos</h2>
-    ${avisos.map(a => `<div class="aviso ${a.nivel}">${a.html}</div>`).join("")}
+    ${avisos.map(a => `<div class="aviso ${a.nivel}">${a.html}${a.acao ? `<div style="margin-top:8px"><button class="btn peq" data-aviso-paga="${a.acao.tipo}:${a.acao.id}">${a.acao.rotulo}</button></div>` : ""}</div>`).join("")}
     ${pixPend.length ? `<div class="aviso amarelo">💠 Você tem <b>${pixPend.length} Pix</b> à espera de classificação (${fmt(pixPend.reduce((a, p) => a + p.restante, 0))}). Toque para resolver em <b>Lançamentos</b>.</div>` : ""}
   </div>` : ""}
   <div class="grupo">
@@ -641,6 +666,14 @@ function renderHoje() {
   $("#diaAnt").onclick = () => { UI.dia = somaDias(UI.dia, -1); renderHoje(); };
   $("#diaSeg").onclick = () => { if (UI.dia < hojeISO()) { UI.dia = somaDias(UI.dia, 1); renderHoje(); } };
   ligarCliquesLancamentos($("#tela-hoje"));
+  /* Botão "Já paguei" dentro do próprio aviso (pedido do Mestre, 29/11/2026):
+     resolve na hora, sem ter de ir a Contas. */
+  $$("[data-aviso-paga]").forEach(b => b.onclick = () => {
+    const [tipo, id] = b.dataset.avisoPaga.split(":");
+    if (tipo === "cartao") { const c = S.cartoes.find(x => x.id === id); if (c) c.pagoCiclo = proximoVencimento(c.vencDia, hojeISO(), c.pagoCiclo).ciclo; }
+    else { const c = S.compromissos.find(x => x.id === id); if (c) c.pagoCiclo = vencimentoCompromisso(c, hojeISO()).ciclo; }
+    guardar(); toast("Marcado ✓ Obrigado por avisar!"); render();
+  });
 }
 function linhaLancamento(l) {
   const f = FONTES[l.fonte] || FONTES.outros;
@@ -806,11 +839,14 @@ function editarLancamento(id) {
 
 /* ================= tela CONTAS ================= */
 function textoVencimento(v) {
-  if (v.pago) return `✓ Pago neste ciclo · próximo vence ${dataCurta(v.due)} (faltam ${v.dias} dias)`;
-  if (v.estado === "atrasado") return `⚠️ Venceu ${dataCurta(v.due)} (há ${-v.dias} dias)`;
-  if (v.estado === "hoje") return `⚠️ Vence HOJE (${dataCurta(v.due)})`;
-  if (v.estado === "perto") return `⏰ Vence em ${v.dias} dias (${dataCurta(v.due)})`;
-  return `Vence ${dataCurta(v.due)} (faltam ${v.dias} dias)`;
+  const parc = v.parcela ? ` · parcela ${v.parcela} de ${v.total}` : "";
+  if (v.quitado) return `✔ Quitado — as ${v.total} parcelas foram pagas`;
+  if (v.futura) return `Começa ${dataCurta(v.due)}${parc}`;
+  if (v.pago) return `✓ Pago neste ciclo · próximo vence ${dataCurta(v.due)} (faltam ${v.dias} dias)${parc}`;
+  if (v.estado === "atrasado") return `⚠️ Venceu ${dataCurta(v.due)} (há ${-v.dias} dias)${parc}`;
+  if (v.estado === "hoje") return `⚠️ Vence HOJE (${dataCurta(v.due)})${parc}`;
+  if (v.estado === "perto") return `⏰ Vence em ${v.dias} dias (${dataCurta(v.due)})${parc}`;
+  return `Vence ${dataCurta(v.due)} (faltam ${v.dias} dias)${parc}`;
 }
 function renderContas() {
   const hoje = hojeISO();
@@ -852,13 +888,13 @@ function renderContas() {
   <div class="grupo">
     <h2>📌 Compromissos <span class="acao"><button class="btn peq" id="addComp">+ Compromisso</button></span></h2>
     ${S.compromissos.length ? S.compromissos.map(c => {
-      const v = proximoVencimento(c.vencDia, hoje, c.pagoCiclo);
+      const v = vencimentoCompromisso(c, hoje);
       const alerta = !v.pago && (v.estado === "perto" || v.estado === "hoje" || v.estado === "atrasado");
       return `${alerta ? `<div class="aviso ${v.estado === "perto" ? "amarelo" : "vermelho"}">${c.tipo === "receita" ? "💰" : "🏠"} <b>${esc(c.nome)}</b> — ${textoVencimento(v)} · ${fmt(c.valor)}</div>` : ""}
       <div class="linha"><span><b>${esc(c.nome)}</b> · ${fmt(c.valor)} · todo dia ${c.vencDia}<br>
       <span class="pequeno">${textoVencimento(v)}</span></span>
       <span style="display:flex;gap:6px">
-        ${v.pago ? "" : `<button class="btn peq" data-paga-comp="${c.id}">✓ Marcar como ${c.tipo === "receita" ? "recebido" : "paga"}</button>`}
+        ${v.pago || v.futura ? "" : `<button class="btn peq" data-paga-comp="${c.id}">✓ Marcar como ${c.tipo === "receita" ? "recebido" : "paga"}</button>`}
         <button class="btn peq sec" data-edit-comp="${c.id}">Editar</button></span></div>`;
     }).join("") : '<div class="vazio">Nenhum compromisso cadastrado (ex.: Casa, parcela do carro, benefício).</div>'}
     <div class="pequeno">Compromissos e cartões avisam aqui e na tela Hoje quando faltam 5 dias ou menos.</div>
@@ -878,7 +914,7 @@ function renderContas() {
   $$("[data-edit-comp]").forEach(b => b.onclick = () => formComp(b.dataset.editComp));
   $$("[data-paga-comp]").forEach(b => b.onclick = () => {
     const c = S.compromissos.find(x => x.id === b.dataset.pagaComp);
-    c.pagoCiclo = proximoVencimento(c.vencDia, hojeISO(), c.pagoCiclo).ciclo;
+    c.pagoCiclo = vencimentoCompromisso(c, hojeISO()).ciclo;
     guardar(); toast("Compromisso marcado ✓ Sem avisos até ao mês que vem."); render();
   });
 }
@@ -941,11 +977,17 @@ function formComp(id) {
     <div class="campo"><label>Valor (R$)</label><input id="fValor" type="number" inputmode="decimal" step="0.01" value="${c.valor ?? ""}"></div>
     <div class="campo"><label>Vence todo dia</label><input id="fVenc" type="number" min="1" max="31" value="${c.vencDia}"></div>
     <div class="campo"><label>Tipo</label><select id="fTipo"><option value="despesa" ${c.tipo !== "receita" ? "selected" : ""}>Despesa (eu pago)</option><option value="receita" ${c.tipo === "receita" ? "selected" : ""}>Receita (eu recebo)</option></select></div>
+    <div class="campo"><label>Total de parcelas (só se for parcelado; vazio = todo mês, sem fim)</label><input id="fParcelas" type="number" inputmode="numeric" min="1" max="360" value="${c.parcelasTotal ?? ""}"></div>
+    <div class="campo"><label>Mês da 1ª parcela (AAAA-MM, ex.: 2026-12)</label><input id="fInicio" type="text" maxlength="7" placeholder="2026-12" value="${esc(c.inicioCiclo || "")}"></div>
     ${botoesForm("f", !!id)}`);
   $("#fCanc").onclick = fecharModal;
   $("#fSalvar").onclick = () => {
     const nome = $("#fNome").value.trim(); if (!nome) { toast("Dê um nome"); return; }
     const dados = { nome, valor: r2(parseFloat(($("#fValor").value || "0").replace(",", ".")) || 0), vencDia: Math.min(31, Math.max(1, parseInt($("#fVenc").value) || 1)), tipo: $("#fTipo").value };
+    const parc = parseInt($("#fParcelas").value) || 0;
+    const ini = $("#fInicio").value.trim();
+    dados.parcelasTotal = parc > 0 ? parc : null;
+    dados.inicioCiclo = (parc > 0 && /^\d{4}-\d{2}$/.test(ini)) ? ini : null;
     if (id) Object.assign(c, dados); else S.compromissos.push(Object.assign({ id: uid(), pagoCiclo: null }, dados));
     guardar(); fecharModal(); render();
   };
@@ -1293,7 +1335,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 8;
+const BUILD_APP = 9;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
