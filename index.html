@@ -220,12 +220,22 @@ function calcMeta(p) {
   const alvoRitmo = Math.max(0, diaria * planejadosAteHoje - p.ganhoMesAteOntem);
   const diasRestantes = Math.max(1, dp - p.diasTrabalhadosAntesHoje);
   const alvoEspalhado = Math.max(0, (p.meta - p.ganhoMesAteOntem) / diasRestantes);
+  /* Diluir VERDADEIRO (v7, palavra do Mestre em 29/11/2026): dividir pelo
+     que falta no CALENDÁRIO, não pelos dias de trabalho do plano — o plano
+     pode prometer dias que o mês já não tem (a v6 dizia "10 dias" a 29/11,
+     com o mês a acabar a 30/11). faltaMes é o que falta para a meta do mês
+     contando o que já entrou hoje; espalhadoMes é a média por dia de
+     calendário até ao fim do mês (hoje incluído). */
+  const faltaMes = Math.max(0, p.meta - (p.ganhoMesAteOntem + p.ganhoHoje));
+  const diasAteFimDoMes = dm - diaDoMes + 1;
+  const espalhadoMes = faltaMes > 0 ? r2(faltaMes / diasAteFimDoMes) : 0;
   return {
     diaria: r2(diaria), semanal: r2(semanal),
     alvoRitmo: r2(alvoRitmo), alvoEspalhado: r2(alvoEspalhado),
     faltaRitmo: r2(Math.max(0, alvoRitmo - p.ganhoHoje)),
     faltaEspalhado: r2(Math.max(0, alvoEspalhado - p.ganhoHoje)),
-    diasRestantes, ganhoMes: r2(p.ganhoMesAteOntem + p.ganhoHoje)
+    diasRestantes, ganhoMes: r2(p.ganhoMesAteOntem + p.ganhoHoje),
+    faltaMes: r2(faltaMes), diasAteFimDoMes, espalhadoMes
   };
 }
 /* Próximo vencimento mensal: devolve data, ciclo (YYYY-MM), dias que faltam e estado. */
@@ -523,6 +533,19 @@ function renderHoje() {
   const ganhoAteOntem = ganhoMesAte(mes, dia);
   const trabAteOntem = diasTrabalhadosMes(mes, dia);
   const meta = S.settings.metaMes > 0 ? calcMeta({ meta: S.settings.metaMes, diasPlanejados: S.settings.diasPlanejados, hoje: dia, ganhoMesAteOntem: ganhoAteOntem, ganhoHoje, diasTrabalhadosAntesHoje: trabAteOntem }) : null;
+  /* Cartão "Meta de hoje" (v7): é SEMPRE do dia de hoje verdadeiro, mesmo
+     com outro dia aberto no navegador de dias (a v6 calculava para o dia
+     que estava no ecrã). E traz a diluição pela semana real (seg–dom) e
+     pelo mês real, como o Mestre pediu em 29/11/2026. */
+  const metaCard = S.settings.metaMes > 0 ? calcMeta({ meta: S.settings.metaMes, diasPlanejados: S.settings.diasPlanejados, hoje, ganhoMesAteOntem: ganhoMesAte(mesDe(hoje), hoje), ganhoHoje: somaDia(hoje).entrou, diasTrabalhadosAntesHoje: diasTrabalhadosMes(mesDe(hoje), hoje) }) : null;
+  let semCard = null;
+  if (metaCard) {
+    const segH = segundaDe(hoje), domH = somaDias(segH, 6);
+    let totH = 0; for (let i = 0; i < 7; i++) totH = r2(totH + somaDia(somaDias(segH, i)).entrou);
+    const faltaSem = Math.max(0, r2(metaCard.semanal - totH));
+    const diasAteDom = diffDias(hoje, domH) + 1;
+    semCard = { falta: faltaSem, dias: diasAteDom, porDia: faltaSem > 0 ? r2(faltaSem / diasAteDom) : 0 };
+  }
   /* semana viva */
   const seg = segundaDe(dia), dom = somaDias(seg, 6);
   let semHtml = "";
@@ -560,15 +583,16 @@ function renderHoje() {
     ${ORDEM_FONTES.map(f => porFonte[f] ? `<div class="linha"><span>${FONTES[f].icone} ${FONTES[f].nome}</span><span class="valor-pos">${fmt(porFonte[f])}</span></div>` : "").join("") || '<div class="vazio">Nada lançado neste dia ainda. Toque no + para começar.</div>'}
     ${boloAguard.filter(v => v.data === dia).length ? `<div class="pequeno" style="margin-top:8px">🍰 Vendas de ${nomeProduto()} a aguardar o Pix: <b>${fmt(boloAguard.filter(v => v.data === dia).reduce((a, v) => a + v.valor, 0))}</b> (entra na diária quando o Pix cair)</div>` : ""}
   </div>
-  ${meta ? `<div class="grupo">
+  ${metaCard ? `<div class="grupo">
     <h2>🎯 Meta de hoje</h2>
-    <div class="linha"><span>Meta do dia (ritmo do mês)</span><b>${fmt(meta.diaria)}</b></div>
-    ${meta.faltaRitmo <= 0 && meta.faltaEspalhado <= 0
-      ? `<div class="aviso verde" style="margin:8px 0 0">🎉 Ritmo do mês alcançado hoje. O que vier agora é bônus!</div>`
-      : `<p style="margin:8px 0">Para <b>voltar ao ritmo hoje</b>: buscar <b>${fmt(meta.faltaRitmo)}</b>.<br>
-         Ou <b>espalhando</b> pelo que falta do mês: <b>${fmt(meta.faltaEspalhado)}</b> hoje, nos próximos ${meta.diasRestantes} dias de trabalho.</p>`}
-    <div class="barra"><i style="width:${Math.min(100, meta.ganhoMes / S.settings.metaMes * 100)}%"></i></div>
-    <div class="pequeno">Mês: ${fmt(meta.ganhoMes)} de ${fmt(S.settings.metaMes)} (${Math.min(100, Math.round(meta.ganhoMes / S.settings.metaMes * 100))}%)</div>
+    <div class="linha"><span>Meta do dia (ritmo do mês)</span><b>${fmt(metaCard.diaria)}</b></div>
+    ${metaCard.faltaMes <= 0
+      ? `<div class="aviso verde" style="margin:8px 0 0">🎉 Meta do mês batida! O que vier agora é bônus.</div>`
+      : `<p style="margin:8px 0">${metaCard.faltaRitmo > 0 ? `Para <b>voltar ao ritmo hoje</b>: buscar <b>${fmt(metaCard.faltaRitmo)}</b>.` : `✔ Você está <b>no ritmo</b> hoje.`}<br>
+         🗓️ Para fechar a <b>semana</b> na meta: ${semCard && semCard.falta > 0 ? `<b>${fmt(semCard.porDia)}</b> por dia — a semana acaba ${semCard.dias === 1 ? "<b>hoje</b>" : `em <b>${semCard.dias} dias</b> (contando hoje)`}.` : `<b>meta da semana já batida</b> ✔`}<br>
+         📅 Para fechar o <b>mês</b> na meta: <b>${fmt(metaCard.espalhadoMes)}</b> por dia — o mês acaba ${metaCard.diasAteFimDoMes === 1 ? "<b>hoje</b>" : `em <b>${metaCard.diasAteFimDoMes} dias</b> (contando hoje)`}.</p>`}
+    <div class="barra"><i style="width:${Math.min(100, metaCard.ganhoMes / S.settings.metaMes * 100)}%"></i></div>
+    <div class="pequeno">Mês: ${fmt(metaCard.ganhoMes)} de ${fmt(S.settings.metaMes)} (${Math.min(100, Math.round(metaCard.ganhoMes / S.settings.metaMes * 100))}%)</div>
   </div>` : `<div class="grupo"><h2>🎯 Meta de hoje</h2><div class="vazio">Você ainda não definiu a meta do mês. Defina em <b>Metas</b> para eu calcular a sua diária.</div></div>`}
   <div class="grupo"><h2>🗓️ Semana</h2>${semHtml}</div>
   ${(avisos.length || pixPend.length) ? `<div class="grupo"><h2>🔔 Avisos</h2>
@@ -1192,7 +1216,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 6;
+const BUILD_APP = 7;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
