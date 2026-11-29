@@ -1,5 +1,5 @@
 /* Finanças na Estrada — service worker (offline + instalável + notificações) */
-const CACHE = "financas-na-estrada-v5";
+const CACHE = "financas-na-estrada-v6";
 const ARQUIVOS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
@@ -35,6 +35,9 @@ self.addEventListener("notificationclick", e => {
 });
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
+  // O ficheiro de versão NUNCA vem do cache: é ele que diz ao app se há
+  // uma versão nova. Servir uma cópia velha desligava a vigia.
+  if (e.request.url.includes("versao-app.json")) { e.respondWith(fetch(e.request)); return; }
   if (e.request.mode === "navigate") {
     e.respondWith(
       fetch(e.request).then(res => {

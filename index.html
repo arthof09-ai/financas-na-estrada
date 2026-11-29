@@ -1186,6 +1186,28 @@ const DONO_EMAIL = "arth.of.09@gmail.com";
 const FASE2 = SUPABASE_URL.length > 0;
 let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyncOk = null;
 
+/* ===== vigia de versão (v6): o app confirma sozinho se há versão nova =====
+   Lição de 29/11/2026: uma cópia aberta há horas no telefone ficou presa
+   aos dados e ao código do dia anterior ("versão desatualizada" outra vez).
+   A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
+   abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
+   recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
+const BUILD_APP = 6;
+async function verificarVersaoApp() {
+  try {
+    const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const j = await r.json();
+    const servidor = parseInt(j && j.versao, 10) || 0;
+    if (servidor > BUILD_APP) {
+      if (sessionStorage.getItem("recarregouPara") === String(servidor)) return;
+      sessionStorage.setItem("recarregouPara", String(servidor));
+      try { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(x => x.unregister())); } catch (e) {}
+      location.reload();
+    }
+  } catch (e) { /* sem rede agora: tenta outra vez no próximo ciclo */ }
+}
+
 function iniciarNuvem() {
   if (!FASE2 || !window.supabase) return;
   try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch (e) { sb = null; }
@@ -1352,6 +1374,23 @@ async function iniciar() {
   const btnNuvem = $("#btnRetentarNuvem");
   if (btnNuvem) btnNuvem.onclick = async () => { if (!sb || !sessao) return; await sincronizarEntrada(); render(); };
   window.addEventListener("online", async () => { if (!sb || !sessao) return; await sincronizarEntrada(); render(); });
+  // Vigia permanente (v6): de 5 em 5 minutos, com o app aberto, volta a
+  // ler a nuvem e confirma a versão — sem depender de eventos que podem
+  // não chegar (o visibilitychange nem sempre dispara no Android).
+  verificarVersaoApp();
+  setInterval(async () => {
+    if (document.hidden) return;
+    if (sb && sessao) { await sincronizarEntrada(); render(); }
+    verificarVersaoApp();
+  }, 5 * 60 * 1000);
+  // Se um service worker novo tomar conta da página, recarrega uma vez
+  // para o código novo entrar de verdade (só quando já havia um antigo).
+  if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
+    let jaRecarregou = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (jaRecarregou) return; jaRecarregou = true; location.reload();
+    });
+  }
 }
 document.addEventListener("DOMContentLoaded", iniciar);
 </script>
