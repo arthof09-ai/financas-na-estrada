@@ -100,6 +100,9 @@ table.semana tfoot td{font-weight:800;border-top:2px solid var(--verde);border-b
 .modal-botoes .btn{flex:1}
 #toast{position:fixed;left:50%;bottom:calc(102px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(80px);background:#111827;color:#fff;padding:12px 18px;border-radius:12px;z-index:80;font-size:15px;transition:transform .25s,opacity .25s,visibility .25s;max-width:calc(100% - 32px);text-align:center;opacity:0;visibility:hidden;pointer-events:none}
 #toast.visivel{transform:translateX(-50%) translateY(0);opacity:1;visibility:visible}
+#avisoNuvem{background:#fef3c7;color:#92400e;padding:12px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:14px;border-bottom:2px solid #f59e0b}
+#avisoNuvem[hidden]{display:none}
+#avisoNuvem button{flex:none;background:#92400e;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer}
 .nav-dia{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .nav-dia button{background:#fff;border:1.5px solid var(--linha);border-radius:10px;width:44px;height:44px;font-size:19px}
 .vazio{color:var(--suave);text-align:center;padding:14px 6px;font-size:15px}
@@ -120,6 +123,10 @@ input[type=file]{display:none}
   </div>
   <nav id="menuSecoes"></nav>
 </header>
+<div id="avisoNuvem" hidden>
+  <span>⚠️ <b>Sem ligação à sua conta na nuvem.</b> O que você está vendo pode estar desatualizado — e nada será guardado na nuvem enquanto isto durar.</span>
+  <button id="btnRetentarNuvem" type="button">Tentar de novo</button>
+</div>
 <main>
   <section class="tela" id="tela-hoje"></section>
   <section class="tela" id="tela-lancamentos"></section>
@@ -994,6 +1001,7 @@ function renderPerfil() {
   ${FASE2 && sessao ? `<div class="grupo">
     <h2>👤 A sua conta</h2>
     <p class="pequeno">Entrou como <b>${esc(sessao.user.email || "")}</b>. Os seus dados ficam guardados na nuvem, na sua conta — entram em qualquer aparelho onde você entrar com o seu Google.</p>
+    <p class="pequeno" id="estadoNuvem">${ultimaSyncOk ? `☁️ Nuvem ligada · dados sincronizados às ${ultimaSyncOk.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.` : "⚠️ Nuvem ainda não confirmou os dados nesta abertura — veja o aviso no topo da tela Hoje."}</p>
     <button class="btn sec" id="pSair">Sair da conta</button>
   </div>
   <div class="grupo">
@@ -1176,7 +1184,7 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const VAPID_PUBLIC_KEY = "BKymQOjdxhvIIQwuHTa9zMJMMQ2d7clF7ZIl-9otTxnAriTFI4w1L-NXj2gx7i9jPyMddF2SrftrUt1bqw5u4rE";
 const DONO_EMAIL = "arth.of.09@gmail.com";
 const FASE2 = SUPABASE_URL.length > 0;
-let sb = null, sessao = null, nuvemPronta = false, timerUpload = null;
+let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyncOk = null;
 
 function iniciarNuvem() {
   if (!FASE2 || !window.supabase) return;
@@ -1196,22 +1204,34 @@ async function subirNuvem() {
     await sb.from("estados").upsert({ user_id: sessao.user.id, estado: S, atualizado_em: new Date().toISOString() }, { onConflict: "user_id" });
   } catch (e) { /* sem rede agora: fica no aparelho e tenta no próximo guardar */ }
 }
+function mostrarAvisoNuvem() { const a = $("#avisoNuvem"); if (a) a.hidden = false; }
+function esconderAvisoNuvem() { const a = $("#avisoNuvem"); if (a) a.hidden = true; }
 async function sincronizarEntrada() {
-  // a nuvem manda: se já há estado guardado na conta, é ele que vale
+  // A nuvem manda: se já há estado guardado na conta, é ele que vale.
+  // REGRA DE SEGURANÇA (lição de 28/11/2026): um ERRO de leitura NUNCA é
+  // "conta vazia". Se a leitura falhar, o app MOSTRA o aviso e não
+  // escreve nada por cima do que está na nuvem (nuvemPronta fica false,
+  // o que desliga os envios). Antes, o erro era engolido em silêncio e
+  // o app mostrava uma conta vazia que não existia.
   try {
     const { data, error } = await sb.from("estados").select("estado").eq("user_id", sessao.user.id).maybeSingle();
-    if (!error && data && data.estado) {
+    if (error) throw error;
+    if (data && data.estado) {
       const base = estadoVazio();
       S = Object.assign(base, data.estado);
       S.settings = Object.assign(base.settings, (data.estado && data.estado.settings) || {});
       try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) {}
     } else if (estadoTemDados()) {
-      nuvemPronta = true;
+      // conta nova na nuvem, mas este aparelho já tem dados: sobem
       await subirNuvem();
-      return;
     }
-  } catch (e) { /* sem rede: segue com o que está no aparelho */ }
-  nuvemPronta = true;
+    nuvemPronta = true;
+    ultimaSyncOk = new Date();
+    esconderAvisoNuvem();
+  } catch (e) {
+    nuvemPronta = false;
+    mostrarAvisoNuvem();
+  }
 }
 function mostrarLogin() {
   $("#telaLogin").hidden = false;
@@ -1326,6 +1346,12 @@ async function iniciar() {
     await sincronizarEntrada();
     render();
   });
+  // Botão "Tentar de novo" do aviso de nuvem + nova tentativa automática
+  // quando a internet voltar: a ligação à conta nunca fica morta em
+  // silêncio à espera de o usuário adivinhar.
+  const btnNuvem = $("#btnRetentarNuvem");
+  if (btnNuvem) btnNuvem.onclick = async () => { if (!sb || !sessao) return; await sincronizarEntrada(); render(); };
+  window.addEventListener("online", async () => { if (!sb || !sessao) return; await sincronizarEntrada(); render(); });
 }
 document.addEventListener("DOMContentLoaded", iniciar);
 </script>
