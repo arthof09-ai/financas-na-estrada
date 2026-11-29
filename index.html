@@ -209,16 +209,28 @@ function divisaoValida(restante, partes) {
   const soma = r2(partes.reduce((a, b) => a + b, 0));
   return partes.every(v => v > 0) && soma > 0 && soma <= r2(restante) + 1e-9;
 }
-/* Conta os dias de trabalho de um mês quando a folga é por dia da semana.
-   folgas: dias da semana em que NÃO se trabalha (0=domingo … 6=sábado).
+/* Conta os dias de trabalho de um mês no modo "folgas na semana".
+   REGRA DO MESTRE (29/11/2026, correção à v8): o que conta é QUANTAS
+   folgas por semana — tantas quantos os dias marcados —, não os dias
+   exatos. Se numa semana ele trabalhar nos dias marcados, folga noutros
+   dois: a semana tem sempre o mesmo número de folgas. Conta-se semana
+   a semana (seg–dom); a semana cortada pelo mês vale a sua parte.
+   folgas: os dias marcados (só a QUANTIDADE é usada).
    ateDia: conta só até esse dia do mês (para o ritmo); sem ele, o mês todo. */
 function contarDiasPlano(mes, folgas, ateDia) {
+  const qtd = (folgas || []).length;
   const [y, m] = mes.split("-").map(Number);
   const dm = diasNoMes(mes);
   const fim = ateDia ? Math.min(ateDia, dm) : dm;
-  let n = 0;
-  for (let d = 1; d <= fim; d++) { if (!folgas.includes(new Date(y, m - 1, d).getDay())) n++; }
-  return n;
+  if (qtd === 0) return fim;
+  const porSemana = {};
+  for (let d = 1; d <= fim; d++) {
+    const seg = d - ((new Date(y, m - 1, d).getDay() + 6) % 7); // dia (relativo) da segunda desta semana
+    porSemana[seg] = (porSemana[seg] || 0) + 1;
+  }
+  let fol = 0;
+  for (const s in porSemana) fol += qtd * porSemana[s] / 7;
+  return Math.max(0, fim - Math.round(fol));
 }
 /* Meta viva: quanto falta HOJE — no ritmo (voltar hoje) ou espalhado pelos dias restantes. */
 function calcMeta(p) {
@@ -1081,8 +1093,8 @@ function renderMetas() {
       $("#planoSecMes").style.display = modo === "mes" ? "" : "none";
       $("#folgaChips").innerHTML = ordem.map(([wd, nome]) => `<button type="button" class="btn peq${folgas.has(wd) ? "" : " sec"}" data-wd="${wd}" style="flex:1;min-width:40px">${nome}</button>`).join("");
       $$("#folgaChips button").forEach(b => b.onclick = () => { const wd = Number(b.dataset.wd); if (folgas.has(wd)) folgas.delete(wd); else folgas.add(wd); pintar(); });
-      const n = contarDiasPlano(mesAtual, [...folgas], null);
-      $("#folgaResumo").textContent = `Com essas folgas, este mês tem ${n} dias de trabalho — e o app conta sozinho em todos os meses.`;
+      const diasTrab = contarDiasPlano(mesAtual, [...folgas], null);
+      $("#folgaResumo").textContent = `Folgas por semana: ${folgas.size}. Este mês tem ${diasTrab} dias de trabalho. O que conta é o NÚMERO de folgas na semana: se você trabalhar num dia marcado, a folga passa para outro dia e a conta continua a mesma.`;
     };
     $("#planoBtnSemana").onclick = () => { modo = "semana"; pintar(); };
     $("#planoBtnMes").onclick = () => { modo = "mes"; pintar(); };
@@ -1335,7 +1347,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 9;
+const BUILD_APP = 10;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
