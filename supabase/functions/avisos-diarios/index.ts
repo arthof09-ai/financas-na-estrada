@@ -37,6 +37,30 @@ function proximoVencimento(diaVenc: number, hojeISO: string, pagoCiclo: string |
   }
   return { data: dueEste, dias: -diff(dueEste, hojeISO), estado: "atrasado", pago: false };
 }
+// Parcelas (espelho da vencimentoCompromisso do app, v9): compromisso com
+// parcelasTotal+inicioCiclo que ainda não começou NÃO avisa (a Casa só
+// começa em dez/2026 — sem isto, novembro era cobrado como "vencido");
+// depois da última paga, está quitado e também não avisa. Devolve ainda
+// a parcela do ciclo para entrar no texto.
+function diffMeses(a: string, b: string): number {
+  const [y1, m1] = a.split("-").map(Number);
+  const [y2, m2] = b.split("-").map(Number);
+  return (y2 - y1) * 12 + (m2 - m1);
+}
+function vencimentoAviso(c: { vencDia: number; pagoCiclo?: string | null; parcelasTotal?: number; inicioCiclo?: string | null }, hojeISO: string) {
+  const v = proximoVencimento(c.vencDia, hojeISO, c.pagoCiclo ?? null);
+  const total = c.parcelasTotal || 0, ini = c.inicioCiclo || null;
+  if (!total || !ini) return { ...v, parcela: null as number | null, total: 0 };
+  const p2 = (n: number) => String(n).padStart(2, "0");
+  const mes = hojeISO.slice(0, 7);
+  const [y, mm] = mes.split("-").map(Number);
+  const proxD = new Date(y, mm, 1);
+  const ciclo = v.pago ? proxD.getFullYear() + "-" + p2(proxD.getMonth() + 1) : mes;
+  const parcDe = (ci: string) => diffMeses(ini, ci) + 1;
+  if (c.pagoCiclo && parcDe(c.pagoCiclo) >= total && parcDe(ciclo) > total) return null;
+  if (ciclo < ini) return null;
+  return { ...v, parcela: Math.min(total, parcDe(ciclo)), total };
+}
 function textoVencimento(nome: string, v: { data: string; dias: number; estado: string }, extra: string): string | null {
   const dm = `${v.data.slice(8, 10)}/${v.data.slice(5, 7)}`;
   if (v.estado === "atrasado") return `${nome} venceu em ${dm} e ainda não foi marcado como pago${extra}.`;
