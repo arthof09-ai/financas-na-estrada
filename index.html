@@ -209,6 +209,17 @@ function divisaoValida(restante, partes) {
   const soma = r2(partes.reduce((a, b) => a + b, 0));
   return partes.every(v => v > 0) && soma > 0 && soma <= r2(restante) + 1e-9;
 }
+/* Conta os dias de trabalho de um mês quando a folga é por dia da semana.
+   folgas: dias da semana em que NÃO se trabalha (0=domingo … 6=sábado).
+   ateDia: conta só até esse dia do mês (para o ritmo); sem ele, o mês todo. */
+function contarDiasPlano(mes, folgas, ateDia) {
+  const [y, m] = mes.split("-").map(Number);
+  const dm = diasNoMes(mes);
+  const fim = ateDia ? Math.min(ateDia, dm) : dm;
+  let n = 0;
+  for (let d = 1; d <= fim; d++) { if (!folgas.includes(new Date(y, m - 1, d).getDay())) n++; }
+  return n;
+}
 /* Meta viva: quanto falta HOJE — no ritmo (voltar hoje) ou espalhado pelos dias restantes. */
 function calcMeta(p) {
   const dp = Math.max(1, p.diasPlanejados);
@@ -216,7 +227,11 @@ function calcMeta(p) {
   const dm = diasNoMes(mesDe(p.hoje));
   const semanal = (p.meta / dm) * 7;
   const diaDoMes = Number(p.hoje.slice(8, 10));
-  const planejadosAteHoje = Math.min(dp, Math.ceil((dp * diaDoMes) / dm));
+  /* No modo "semana" o chamador já contou os dias de plano que passaram
+     (contagem exata pelo calendário); sem isso, reparte o plano pelo mês. */
+  const planejadosAteHoje = (typeof p.planejadosAteHoje === "number")
+    ? Math.min(dp, Math.max(0, p.planejadosAteHoje))
+    : Math.min(dp, Math.ceil((dp * diaDoMes) / dm));
   const alvoRitmo = Math.max(0, diaria * planejadosAteHoje - p.ganhoMesAteOntem);
   const diasRestantes = Math.max(1, dp - p.diasTrabalhadosAntesHoje);
   const alvoEspalhado = Math.max(0, (p.meta - p.ganhoMesAteOntem) / diasRestantes);
@@ -326,7 +341,7 @@ function juntarRecordes(base, calc) {
 const CHAVE = "financasNaEstrada.v1";
 function estadoVazio() {
   return {
-    settings: { metaMes: 0, diasPlanejados: 24, precoBolo: 10, bancoBolo: "", pluggyId: "", pluggySecret: "", produtoNome: "bolo de pote", produtoAtivo: true },
+    settings: { metaMes: 0, diasPlanejados: 24, modoPlano: "mes", folgasSemana: [], diasPorMes: {}, precoBolo: 10, bancoBolo: "", pluggyId: "", pluggySecret: "", produtoNome: "bolo de pote", produtoAtivo: true },
     lancamentos: [],   // {id, data, hora, fonte, valor, nota, estado:'confirmado'|'pendente', vendaId?, pixId?}
     pix: [],           // {id, data, hora, valor, restante, nota}
     vendasBolo: [],    // {id, data, hora, qtd, acrescimo, valor, pagamento:'dinheiro'|'pix', estado:'confirmada'|'aguardando'|'casada'}
@@ -384,6 +399,26 @@ function diasTrabalhadosMes(mes, antesDeDia) {
     if (l.valor > 0) set.add(l.data);
   }
   return set.size;
+}
+/* O plano de dias de trabalho de um mês, do jeito que o Mestre escolheu
+   (decisão dele, 29/11/2026: as DUAS opções existem e ele escolhe):
+   "semana" = folga nos dias da semana marcados, o app conta sozinho;
+   "mes" = o número dito para aquele mês (ou o número geral). */
+function planoDoMes(mes, diaRef) {
+  const st = S.settings;
+  if (st.modoPlano === "semana") {
+    const folgas = Array.isArray(st.folgasSemana) ? st.folgasSemana : [];
+    const diaDoMes = diaRef ? Number(diaRef.slice(8, 10)) : null;
+    return { dias: Math.max(1, contarDiasPlano(mes, folgas, null)), ateHoje: contarDiasPlano(mes, folgas, diaDoMes), modo: "semana" };
+  }
+  const dp = (st.diasPorMes && st.diasPorMes[mes]) || st.diasPlanejados || 24;
+  return { dias: Math.max(1, dp), ateHoje: null, modo: "mes" };
+}
+/* Monta os parâmetros da meta viva para um dia, já com o plano do mês. */
+function paramsMeta(diaRef, ganhoAte, ganhoH) {
+  const mes = mesDe(diaRef);
+  const plano = planoDoMes(mes, diaRef);
+  return { meta: S.settings.metaMes, diasPlanejados: plano.dias, planejadosAteHoje: plano.ateHoje, hoje: diaRef, ganhoMesAteOntem: ganhoAte, ganhoHoje: ganhoH, diasTrabalhadosAntesHoje: diasTrabalhadosMes(mes, diaRef) };
 }
 function kmDiasEntre(de, ate) {
   let km = 0;
@@ -532,12 +567,12 @@ function renderHoje() {
   const ganhoHoje = soma.entrou;
   const ganhoAteOntem = ganhoMesAte(mes, dia);
   const trabAteOntem = diasTrabalhadosMes(mes, dia);
-  const meta = S.settings.metaMes > 0 ? calcMeta({ meta: S.settings.metaMes, diasPlanejados: S.settings.diasPlanejados, hoje: dia, ganhoMesAteOntem: ganhoAteOntem, ganhoHoje, diasTrabalhadosAntesHoje: trabAteOntem }) : null;
+  const meta = S.settings.metaMes > 0 ? calcMeta(paramsMeta(dia, ganhoAteOntem, ganhoHoje)) : null;
   /* Cartão "Meta de hoje" (v7): é SEMPRE do dia de hoje verdadeiro, mesmo
      com outro dia aberto no navegador de dias (a v6 calculava para o dia
      que estava no ecrã). E traz a diluição pela semana real (seg–dom) e
      pelo mês real, como o Mestre pediu em 29/11/2026. */
-  const metaCard = S.settings.metaMes > 0 ? calcMeta({ meta: S.settings.metaMes, diasPlanejados: S.settings.diasPlanejados, hoje, ganhoMesAteOntem: ganhoMesAte(mesDe(hoje), hoje), ganhoHoje: somaDia(hoje).entrou, diasTrabalhadosAntesHoje: diasTrabalhadosMes(mesDe(hoje), hoje) }) : null;
+  const metaCard = S.settings.metaMes > 0 ? calcMeta(paramsMeta(hoje, ganhoMesAte(mesDe(hoje), hoje), somaDia(hoje).entrou)) : null;
   let semCard = null;
   if (metaCard) {
     const segH = segundaDe(hoje), domH = somaDias(segH, 6);
@@ -940,13 +975,15 @@ function renderMetas() {
   const rkMes = rsPorKm(ganho, kmMesVal);
   const rec = recordesAtuais();
   const anosRec = Object.keys(rec.porAno).sort().reverse();
-  const meta = S.settings.metaMes > 0 ? calcMeta({ meta: S.settings.metaMes, diasPlanejados: S.settings.diasPlanejados, hoje, ganhoMesAteOntem: ganhoMesAte(mes, hoje), ganhoHoje: somaDia(hoje).entrou, diasTrabalhadosAntesHoje: diasTrabalhadosMes(mes, hoje) }) : null;
+  const meta = S.settings.metaMes > 0 ? calcMeta(paramsMeta(hoje, ganhoMesAte(mes, hoje), somaDia(hoje).entrou)) : null;
+  const planoMetas = planoDoMes(mes, hoje);
   $("#tela-metas").innerHTML = `
   <div class="grupo">
     <h2>🎯 Meta do mês <span class="acao"><button class="btn peq" id="editMeta">Editar meta</button></span></h2>
     ${S.settings.metaMes > 0 ? `
       <div class="linha"><span>Meta do mês</span><b>${fmt(S.settings.metaMes)}</b></div>
-      <div class="linha"><span>Dias de trabalho planeados</span><b>${S.settings.diasPlanejados}</b></div>
+      <div class="linha"><span>Como conta os dias</span><b>${planoMetas.modo === "semana" ? "Folgas na semana" : "Dias no mês"}</b></div>
+      <div class="linha"><span>Dias de trabalho neste mês</span><b>${planoMetas.dias}</b></div>
       <div class="linha"><span>Diária (meta ÷ dias)</span><b>${fmt(meta.diaria)}</b></div>
       <div class="linha"><span>Meta da semana</span><b>${fmt(meta.semanal)}</b></div>
       <div class="barra"><i style="width:${Math.min(100, ganho / S.settings.metaMes * 100)}%"></i></div>
@@ -972,15 +1009,55 @@ function renderMetas() {
     ${S.recordesBase.length ? `<div style="margin-top:8px"><button class="btn peq sec" id="editRecordesBase">Ajustar recordes guardados</button></div>` : ""}
   </div>`;
   $("#editMeta").onclick = () => {
+    const mesAtual = mesDe(hojeISO());
+    let modo = S.settings.modoPlano === "semana" ? "semana" : "mes";
+    let folgas = new Set(Array.isArray(S.settings.folgasSemana) ? S.settings.folgasSemana : []);
+    const efetivoMes = (S.settings.diasPorMes && S.settings.diasPorMes[mesAtual]) || S.settings.diasPlanejados || 24;
+    const ordem = [[1, "Seg"], [2, "Ter"], [3, "Qua"], [4, "Qui"], [5, "Sex"], [6, "Sáb"], [0, "Dom"]];
     abrirModal(`<h3>🎯 Meta do mês</h3>
       <div class="campo"><label>Quanto quer ganhar no mês (R$)</label><input id="mMeta" type="number" inputmode="decimal" step="0.01" value="${S.settings.metaMes || ""}"></div>
-      <div class="campo"><label>Em quantos dias de trabalho</label><input id="mDias" type="number" inputmode="numeric" min="1" max="31" value="${S.settings.diasPlanejados}"></div>
+      <div class="campo"><label>Como quer contar os dias de trabalho?</label>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn peq" id="planoBtnSemana" style="flex:1">🗓️ Folgas na semana</button>
+          <button type="button" class="btn peq" id="planoBtnMes" style="flex:1">🔢 Dias no mês</button>
+        </div></div>
+      <div id="planoSecSemana">
+        <div class="campo"><label>Toque nos dias da semana em que você <b>folga</b></label>
+          <div id="folgaChips" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
+        <p class="pequeno" id="folgaResumo"></p>
+      </div>
+      <div id="planoSecMes">
+        <div class="campo"><label>Dias de trabalho neste mês</label><input id="mDiasMes" type="number" inputmode="numeric" min="1" max="31" value="${efetivoMes}"></div>
+        <div class="campo"><label>Número geral (vale para os meses sem número próprio)</label><input id="mDiasGeral" type="number" inputmode="numeric" min="1" max="31" value="${S.settings.diasPlanejados}"></div>
+      </div>
       <p class="pequeno">A diária e a meta da semana são calculadas sozinhas.</p>
       <div class="modal-botoes"><button class="btn sec" id="mCanc">Voltar</button><button class="btn" id="mSalvar">Salvar</button></div>`);
+    const pintar = () => {
+      $("#planoBtnSemana").className = "btn peq" + (modo === "semana" ? "" : " sec");
+      $("#planoBtnMes").className = "btn peq" + (modo === "mes" ? "" : " sec");
+      $("#planoSecSemana").style.display = modo === "semana" ? "" : "none";
+      $("#planoSecMes").style.display = modo === "mes" ? "" : "none";
+      $("#folgaChips").innerHTML = ordem.map(([wd, nome]) => `<button type="button" class="btn peq${folgas.has(wd) ? "" : " sec"}" data-wd="${wd}" style="flex:1;min-width:40px">${nome}</button>`).join("");
+      $$("#folgaChips button").forEach(b => b.onclick = () => { const wd = Number(b.dataset.wd); if (folgas.has(wd)) folgas.delete(wd); else folgas.add(wd); pintar(); });
+      const n = contarDiasPlano(mesAtual, [...folgas], null);
+      $("#folgaResumo").textContent = `Com essas folgas, este mês tem ${n} dias de trabalho — e o app conta sozinho em todos os meses.`;
+    };
+    $("#planoBtnSemana").onclick = () => { modo = "semana"; pintar(); };
+    $("#planoBtnMes").onclick = () => { modo = "mes"; pintar(); };
+    pintar();
     $("#mCanc").onclick = fecharModal;
     $("#mSalvar").onclick = () => {
       S.settings.metaMes = r2(parseFloat(($("#mMeta").value || "0").replace(",", ".")) || 0);
-      S.settings.diasPlanejados = Math.min(31, Math.max(1, parseInt($("#mDias").value) || 24));
+      S.settings.modoPlano = modo;
+      if (modo === "semana") {
+        S.settings.folgasSemana = [...folgas].sort();
+      } else {
+        const geral = Math.min(31, Math.max(1, parseInt($("#mDiasGeral").value) || 24));
+        const doMes = Math.min(31, Math.max(1, parseInt($("#mDiasMes").value) || geral));
+        S.settings.diasPlanejados = geral;
+        if (!S.settings.diasPorMes) S.settings.diasPorMes = {};
+        if (doMes === geral) delete S.settings.diasPorMes[mesAtual]; else S.settings.diasPorMes[mesAtual] = doMes;
+      }
       guardar(); fecharModal(); toast("Meta guardada ✓"); render();
     };
   };
@@ -1216,7 +1293,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 7;
+const BUILD_APP = 8;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
