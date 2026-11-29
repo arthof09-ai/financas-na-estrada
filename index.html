@@ -898,7 +898,7 @@ function renderContas() {
       <span class="valor-pos">${fmt(i.valor)}</span></div>`).join("") : '<div class="vazio">Nenhum investimento cadastrado.</div>'}
   </div>
   <div class="grupo">
-    <h2>📌 Compromissos <span class="acao"><button class="btn peq" id="addComp">+ Compromisso</button></span></h2>
+    <h2>📌 Contas fixas do mês <span class="acao"><button class="btn peq" id="addComp">+ Conta fixa</button></span></h2>
     ${S.compromissos.length ? S.compromissos.map(c => {
       const v = vencimentoCompromisso(c, hoje);
       const alerta = !v.pago && (v.estado === "perto" || v.estado === "hoje" || v.estado === "atrasado");
@@ -908,8 +908,8 @@ function renderContas() {
       <span style="display:flex;gap:6px">
         ${v.pago || v.futura ? "" : `<button class="btn peq" data-paga-comp="${c.id}">✓ Marcar como ${c.tipo === "receita" ? "recebido" : "paga"}</button>`}
         <button class="btn peq sec" data-edit-comp="${c.id}">Editar</button></span></div>`;
-    }).join("") : '<div class="vazio">Nenhum compromisso cadastrado (ex.: Casa, parcela do carro, benefício).</div>'}
-    <div class="pequeno">Compromissos e cartões avisam aqui e na tela Hoje quando faltam 5 dias ou menos.</div>
+    }).join("") : '<div class="vazio">Nenhuma conta fixa cadastrada (ex.: Casa, Internet, água, luz, parcela do carro, benefício).</div>'}
+    <div class="pequeno">As contas fixas avisam aqui e na tela Hoje a partir de <b>5 dias antes</b> do vencimento, e continuam a avisar até você marcar como paga. Os cartões avisam do mesmo jeito.</div>
   </div>`;
   $("#addConta").onclick = () => formConta(null);
   $$("[data-conta]").forEach(el => el.onclick = () => formConta(el.dataset.conta));
@@ -927,7 +927,7 @@ function renderContas() {
   $$("[data-paga-comp]").forEach(b => b.onclick = () => {
     const c = S.compromissos.find(x => x.id === b.dataset.pagaComp);
     c.pagoCiclo = vencimentoCompromisso(c, hojeISO()).ciclo;
-    guardar(); toast("Compromisso marcado ✓ Sem avisos até ao mês que vem."); render();
+    guardar(); toast("Conta fixa marcada ✓ Sem avisos até ao mês que vem."); render();
   });
 }
 function botoesForm(idPrefixo, existe) {
@@ -984,11 +984,12 @@ function formInv(id) {
 }
 function formComp(id) {
   const c = id ? S.compromissos.find(x => x.id === id) : { nome: "", valor: 0, vencDia: 20, tipo: "despesa" };
-  abrirModal(`<h3>📌 ${id ? "Editar compromisso" : "Novo compromisso"}</h3>
-    <div class="campo"><label>Nome (ex.: Casa, Parcela do carro, BPC)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome)}"></div>
+  abrirModal(`<h3>📌 ${id ? "Editar conta fixa" : "Nova conta fixa do mês"}</h3>
+    <div class="campo"><label>Nome (ex.: Casa, Internet, Água, Luz, Parcela do carro, BPC)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome)}"></div>
     <div class="campo"><label>Valor (R$)</label><input id="fValor" type="number" inputmode="decimal" step="0.01" value="${c.valor ?? ""}"></div>
     <div class="campo"><label>Vence todo dia</label><input id="fVenc" type="number" min="1" max="31" value="${c.vencDia}"></div>
-    <div class="campo"><label>Tipo</label><select id="fTipo"><option value="despesa" ${c.tipo !== "receita" ? "selected" : ""}>Despesa (eu pago)</option><option value="receita" ${c.tipo === "receita" ? "selected" : ""}>Receita (eu recebo)</option></select></div>
+    <div class="campo"><label>Tipo</label><select id="fTipo"><option value="despesa" ${c.tipo !== "receita" ? "selected" : ""}>Dívida (eu pago todo mês)</option><option value="receita" ${c.tipo === "receita" ? "selected" : ""}>Recebimento (eu recebo todo mês)</option></select></div>
+    <p class="pequeno">O aplicativo avisa na tela Hoje a partir de <b>5 dias antes</b>, no dia do vencimento, e continua a avisar até você marcar como pago.</p>
     <div class="campo"><label>Total de parcelas (só se for parcelado; vazio = todo mês, sem fim)</label><input id="fParcelas" type="number" inputmode="numeric" min="1" max="360" value="${c.parcelasTotal ?? ""}"></div>
     <div class="campo"><label>Mês da 1ª parcela (AAAA-MM, ex.: 2026-12)</label><input id="fInicio" type="text" maxlength="7" placeholder="2026-12" value="${esc(c.inicioCiclo || "")}"></div>
     ${botoesForm("f", !!id)}`);
@@ -1003,7 +1004,7 @@ function formComp(id) {
     if (id) Object.assign(c, dados); else S.compromissos.push(Object.assign({ id: uid(), pagoCiclo: null }, dados));
     guardar(); fecharModal(); render();
   };
-  if (id) $("#fApagar").onclick = () => confirmar("Apagar compromisso?", `"${c.nome}" será apagado.`, "Apagar", () => { S.compromissos = S.compromissos.filter(x => x.id !== id); guardar(); render(); });
+  if (id) $("#fApagar").onclick = () => confirmar("Apagar conta fixa?", `"${c.nome}" será apagada.`, "Apagar", () => { S.compromissos = S.compromissos.filter(x => x.id !== id); guardar(); render(); });
 }
 
 /* ================= tela METAS ================= */
@@ -1213,12 +1214,14 @@ function folhaFontes() {
       <button class="fonte-btn" data-f="outros">📦 Outros<small>outro ganho</small></button>
       <button class="fonte-btn" data-f="gasto">🧾 Gasto<small>dinheiro que saiu</small></button>
     </div>
+    <button class="fonte-btn" data-f="contafixa" style="width:100%;margin-top:10px">📌 Conta fixa mensal<small>dívida ou recebimento que se repete — avisa 5 dias antes</small></button>
     <div class="modal-botoes"><button class="btn sec" id="fFecha">Fechar</button></div>`);
   $("#fFecha").onclick = fecharFolha;
   $$("#folha [data-f]").forEach(b => b.onclick = () => {
     const f = b.dataset.f;
     if (f === "bolo") folhaBolo();
     else if (f === "pix") folhaPix();
+    else if (f === "contafixa") { fecharFolha(); irPara("contas"); formComp(null); }
     else folhaValor(f);
   });
 }
@@ -1347,7 +1350,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 10;
+const BUILD_APP = 11;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
