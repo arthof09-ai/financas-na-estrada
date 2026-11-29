@@ -81,6 +81,13 @@ create policy "push: apagar as minhas"
 -- Corrigido ao vivo nessa data e acrescentado aqui para nunca repetir.
 grant select, insert, update, delete on public.estados to authenticated;
 grant select, insert, update, delete on public.inscricoes_push to authenticated;
+-- 2c. O MESMO problema, no papel da função de avisos (medido 2026-11-29):
+-- o "service_role" também NÃO recebe os privilégios automáticos nestas
+-- tabelas — a função avisos-diarios devolvia 500 "permission denied for
+-- table estados" com tudo o resto certo. A função LÊ as duas tabelas e
+-- APAGA inscrições mortas em inscricoes_push; não escreve em estados.
+grant select on public.estados to service_role;
+grant select, delete on public.inscricoes_push to service_role;
 
 -- ---------- 3. Resumo do DONO (aba do desenvolvedor) ----------
 -- SECURITY DEFINER: é a ÚNICA porta que lê dados de todos, e só abre
