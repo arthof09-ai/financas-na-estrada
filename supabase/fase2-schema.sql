@@ -72,6 +72,16 @@ create policy "push: apagar as minhas"
   on public.inscricoes_push for delete
   using (user_id = auth.uid());
 
+-- ---------- 2b. Privilégios (GRANT) — OBRIGATÓRIO ----------
+-- Tabelas criadas por SQL puro NÃO recebem os privilégios automáticos
+-- que o Supabase dá às tabelas criadas pelo painel. Sem estes GRANTs,
+-- o papel "authenticated" recebe erro 42501 (permission denied) ANTES
+-- de as políticas RLS serem avaliadas — foi o que aconteceu a
+-- 2026-11-28: o app lia "conta vazia" com os dados todos na base.
+-- Corrigido ao vivo nessa data e acrescentado aqui para nunca repetir.
+grant select, insert, update, delete on public.estados to authenticated;
+grant select, insert, update, delete on public.inscricoes_push to authenticated;
+
 -- ---------- 3. Resumo do DONO (aba do desenvolvedor) ----------
 -- SECURITY DEFINER: é a ÚNICA porta que lê dados de todos, e só abre
 -- se o e-mail da sessão for o do dono. Qualquer outro usuário que

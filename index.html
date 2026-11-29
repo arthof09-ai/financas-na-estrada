@@ -98,8 +98,8 @@ table.semana tfoot td{font-weight:800;border-top:2px solid var(--verde);border-b
 #modal h3{margin:0 0 10px;font-size:18px}
 .modal-botoes{display:flex;gap:8px;margin-top:14px}
 .modal-botoes .btn{flex:1}
-#toast{position:fixed;left:50%;bottom:calc(102px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(80px);background:#111827;color:#fff;padding:12px 18px;border-radius:12px;z-index:80;font-size:15px;transition:transform .25s;max-width:calc(100% - 32px);text-align:center}
-#toast.visivel{transform:translateX(-50%) translateY(0)}
+#toast{position:fixed;left:50%;bottom:calc(102px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(80px);background:#111827;color:#fff;padding:12px 18px;border-radius:12px;z-index:80;font-size:15px;transition:transform .25s,opacity .25s,visibility .25s;max-width:calc(100% - 32px);text-align:center;opacity:0;visibility:hidden;pointer-events:none}
+#toast.visivel{transform:translateX(-50%) translateY(0);opacity:1;visibility:visible}
 .nav-dia{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .nav-dia button{background:#fff;border:1.5px solid var(--linha);border-radius:10px;width:44px;height:44px;font-size:19px}
 .vazio{color:var(--suave);text-align:center;padding:14px 6px;font-size:15px}
@@ -1318,6 +1318,14 @@ async function iniciar() {
   }
   irPara("hoje");
   if (veioDoLink) toast("Seus dados entraram ✔");
+  // Ao voltar ao app (trocar de app e voltar, desbloquear o telemóvel),
+  // volta a buscar o estado à nuvem: o app aberto há horas não fica
+  // preso ao que tinha quando foi aberto.
+  document.addEventListener("visibilitychange", async () => {
+    if (document.hidden || !sb || !sessao) return;
+    await sincronizarEntrada();
+    render();
+  });
 }
 document.addEventListener("DOMContentLoaded", iniciar);
 </script>
