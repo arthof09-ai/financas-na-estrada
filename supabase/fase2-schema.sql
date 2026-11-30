@@ -131,9 +131,10 @@ begin
          from jsonb_array_elements(coalesce(e.estado -> 'lancamentos', '[]'::jsonb)) as l
         where l ->> 'estado' = 'confirmado'
           and l ->> 'fonte' <> 'gasto'
+          and l ->> 'fonte' <> 'ajuste'
           and (l ->> 'valor')::numeric > 0
           and left(l ->> 'data', 7) = v_mes) as dias,
-      (select coalesce(sum((l ->> 'valor')::numeric), 0)
+      (select coalesce(sum(case when l ->> 'fonte' = 'ajuste' then -(l ->> 'valor')::numeric else (l ->> 'valor')::numeric end), 0)
          from jsonb_array_elements(coalesce(e.estado -> 'lancamentos', '[]'::jsonb)) as l
         where l ->> 'estado' = 'confirmado'
           and l ->> 'fonte' <> 'gasto'
@@ -143,6 +144,7 @@ begin
                  from jsonb_array_elements(coalesce(e.estado -> 'lancamentos', '[]'::jsonb)) as l
                 where l ->> 'estado' = 'confirmado'
                   and l ->> 'fonte' <> 'gasto'
+                  and l ->> 'fonte' <> 'ajuste'
                   and left(l ->> 'data', 7) = v_mes
                 group by 1) as f) as fontes,
       (select max((l ->> 'data')::date)

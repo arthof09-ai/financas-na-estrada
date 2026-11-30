@@ -193,7 +193,8 @@ const FONTES = {
   pirulito: { nome: "Pirulito", icone: "🍭" },
   bolo:     { get nome() { return nomeProdutoTitulo(); }, icone: "🍰" },
   outros:   { nome: "Outros",   icone: "📦" },
-  gasto:    { nome: "Gasto",    icone: "🧾" }
+  gasto:    { nome: "Gasto",    icone: "🧾" },
+  ajuste:   { nome: "Tirada do dia", icone: "➖" }
 };
 const ORDEM_FONTES = ["uber99", "hforte", "pirulito", "bolo", "outros"];
 /* produto personalizável (fase 2): a categoria interna continua "bolo";
@@ -315,8 +316,10 @@ function calcRecordes(linhas, boloExtra, kmMeses, mesesFechados, diasKm) {
   const diaFonte = {}, diaTotal = {}, semana = {}, mes = {};
   for (const l of linhas) {
     if (l.fonte === "gasto") continue;
-    const k = l.data + "|" + l.fonte;
-    diaFonte[k] = (diaFonte[k] || 0) + l.total;
+    if (l.fonte !== "ajuste") {
+      const k = l.data + "|" + l.fonte;
+      diaFonte[k] = (diaFonte[k] || 0) + l.total;
+    }
     diaTotal[l.data] = (diaTotal[l.data] || 0) + l.total;
     const s = segundaDe(l.data); semana[s] = (semana[s] || 0) + l.total;
     const m = mesDe(l.data); mes[m] = (mes[m] || 0) + l.total;
@@ -400,7 +403,7 @@ function carregar() {
 }
 /* ---------- somas derivadas ---------- */
 const lancDia = dia => S.lancamentos.filter(l => l.data === dia);
-const ganhosConfirmados = lista => lista.filter(l => l.fonte !== "gasto" && l.estado === "confirmado");
+const ganhosConfirmados = lista => lista.filter(l => l.fonte !== "gasto" && l.fonte !== "ajuste" && l.estado === "confirmado");
 function totalDiaFonte(dia) {
   const out = {};
   for (const l of ganhosConfirmados(lancDia(dia))) out[l.fonte] = r2((out[l.fonte] || 0) + l.valor);
@@ -410,7 +413,7 @@ function somaDia(dia) {
   let entrou = 0, saiu = 0;
   for (const l of lancDia(dia)) {
     if (l.estado !== "confirmado") continue;
-    if (l.fonte === "gasto") saiu += l.valor; else entrou += l.valor;
+    if (l.fonte === "gasto") saiu += l.valor; else if (l.fonte === "ajuste") entrou -= l.valor; else entrou += l.valor;
   }
   return { entrou: r2(entrou), saiu: r2(saiu), sobrou: r2(entrou - saiu) };
 }
@@ -420,14 +423,14 @@ function ganhoMesAte(mes, antesDeDia) {
     if (l.fonte === "gasto" || l.estado !== "confirmado") continue;
     if (mesDe(l.data) !== mes) continue;
     if (antesDeDia && l.data >= antesDeDia) continue;
-    t += l.valor;
+    t += l.fonte === "ajuste" ? -l.valor : l.valor;
   }
   return r2(t);
 }
 function diasTrabalhadosMes(mes, antesDeDia) {
   const set = new Set();
   for (const l of S.lancamentos) {
-    if (l.fonte === "gasto" || l.estado !== "confirmado") continue;
+    if (l.fonte === "gasto" || l.fonte === "ajuste" || l.estado !== "confirmado") continue;
     if (mesDe(l.data) !== mes) continue;
     if (antesDeDia && l.data >= antesDeDia) continue;
     if (l.valor > 0) set.add(l.data);
@@ -465,7 +468,7 @@ function recordesAtuais() {
     if (l.fonte === "gasto" || l.estado !== "confirmado") continue;
     const k = l.data + "|" + l.fonte;
     porDia[k] = porDia[k] || { data: l.data, fonte: l.fonte, total: 0 };
-    porDia[k].total = r2(porDia[k].total + l.valor);
+    porDia[k].total = r2(porDia[k].total + (l.fonte === "ajuste" ? -l.valor : l.valor));
   }
   const boloExtra = S.vendasBolo.filter(v => v.estado === "aguardando").map(v => ({ data: v.data, total: v.valor }));
   const diasKm = {}; for (const d in S.dias) if (S.dias[d].km) diasKm[d] = S.dias[d].km;
@@ -692,7 +695,7 @@ function linhaLancamento(l) {
   const pend = l.estado === "pendente" ? ' <span class="chip">a aguardar Pix</span>' : "";
   return `<div class="linha tocavel" data-lanc="${l.id}">
     <span>${f.icone} ${esc(f.nome)}${l.nota ? `<br><span class="pequeno">${esc(l.nota)}</span>` : ""}${l.hora ? `<br><span class="pequeno">${esc(l.hora)}</span>` : ""}${pend}</span>
-    <span class="${l.fonte === "gasto" ? "valor-neg" : "valor-pos"}">${l.fonte === "gasto" ? "−" : "+"} ${fmt(l.valor)}</span></div>`;
+    <span class="${l.fonte === "gasto" || l.fonte === "ajuste" ? "valor-neg" : "valor-pos"}">${l.fonte === "gasto" || l.fonte === "ajuste" ? "−" : "+"} ${fmt(l.valor)}</span></div>`;
 }
 function ligarCliquesLancamentos(raiz) {
   $$("[data-lanc]", raiz).forEach(el => el.onclick = () => editarLancamento(el.dataset.lanc));
@@ -1212,7 +1215,8 @@ function folhaFontes() {
       ${S.settings.produtoAtivo ? `<button class="fonte-btn" data-f="bolo">🍰 Vendi um ${nomeProduto()}<small>o seu produto</small></button>` : ""}
       <button class="fonte-btn" data-f="pix">💠 Pix recebido<small>para classificar depois</small></button>
       <button class="fonte-btn" data-f="outros">📦 Outros<small>outro ganho</small></button>
-      <button class="fonte-btn" data-f="gasto">🧾 Gasto<small>dinheiro que saiu</small></button>
+      <button class="fonte-btn" data-f="gasto">🧾 Gasto<small>dinheiro que saiu — combustível, saque… (não baixa o ganho)</small></button>
+      <button class="fonte-btn" data-f="ajuste">➖ Tirar do dia<small>baixa o ganho do dia, do mês e da meta</small></button>
     </div>
     <button class="fonte-btn" data-f="contafixa" style="width:100%;margin-top:10px">📌 Conta fixa mensal<small>dívida ou recebimento que se repete — avisa 5 dias antes</small></button>
     <div class="modal-botoes"><button class="btn sec" id="fFecha">Fechar</button></div>`);
@@ -1240,7 +1244,7 @@ function guardarLancamento(novo, forcar) {
 }
 function folhaValor(fonte) {
   const f = FONTES[fonte];
-  const ehGasto = fonte === "gasto";
+  const ehGasto = fonte === "gasto" || fonte === "ajuste";
   abrirFolha(`<h3>${f.icone} ${f.nome}</h3>
     <div class="valores-rapidos" id="chipsValor">
       ${[20, 50, 80, 100, 150, 200].map(v => `<button type="button" data-v="${v}">R$ ${v}</button>`).join("")}
@@ -1350,7 +1354,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 11;
+const BUILD_APP = 12;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
