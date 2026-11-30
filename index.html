@@ -1377,7 +1377,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 14;
+const BUILD_APP = 15;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
@@ -1459,22 +1459,36 @@ async function carregarBancoPendentes() {
     if (error) throw error;
     bancoPendentes = data || [];
   } catch (e) { /* sem rede agora: fica a lista anterior */ }
+  await autoConfirmarUberTeste();
 }
-async function confirmarTxBanco(id, btn) {
+/* 🧪 TESTE (pedido do Mestre, 30/11/2026, 3-4 dias): o que cai na Uber
+   Conta (Digio) como crédito entra SOZINHO como lançamento Uber/99, sem
+   esperar o toque em Confirmar. Só vale para movimentações de 30/11/2026
+   em diante — o passado fica manual, para não duplicar o que ele já
+   lançou à mão. No fim do teste, ele compara com o app da Uber e decide
+   se fica automático ou volta tudo a manual. */
+const TESTE_AUTO_INICIO = "2026-11-30";
+async function autoConfirmarUberTeste() {
+  const alvo = bancoPendentes.filter(tx => tx.banco === "Digio" && tx.tipo === "CREDIT" && tx.data >= TESTE_AUTO_INICIO);
+  if (!alvo.length) return;
+  for (const tx of alvo) { await confirmarTxBanco(tx.id, null, true); }
+  toast("🧪 Teste: " + alvo.length + " repasse(s) da Uber entraram sozinhos como Uber/99.");
+  render();
+}
+async function confirmarTxBanco(id, btn, auto) {
   const tx = bancoPendentes.find(t => t.id === id); if (!tx) return;
-  const sel = document.querySelector('select[data-fonte-tx="' + id + '"]');
+  const sel = auto ? null : document.querySelector('select[data-fonte-tx="' + id + '"]');
   const fonte = sel ? sel.value : fontePadraoTx(tx);
   const lanc = { id: uid(), data: tx.data, hora: "", fonte: fonte, valor: Math.abs(Number(tx.valor) || 0), nota: (tx.descricao || "").slice(0, 80), estado: "confirmado", bancoTxId: tx.id };
   if (btn) btn.disabled = true;
   try {
     const { error } = await sb.from("transacoes_banco").update({ estado: "confirmada", lancamento_id: lanc.id }).eq("id", id);
     if (error) throw error;
-  } catch (e) { toast("Não consegui confirmar agora (sem rede?). Tente de novo."); if (btn) btn.disabled = false; return; }
+  } catch (e) { if (!auto) toast("Não consegui confirmar agora (sem rede?). Tente de novo."); if (btn) btn.disabled = false; return; }
   S.lancamentos.push(lanc);
   guardar();
   bancoPendentes = bancoPendentes.filter(t => t.id !== id);
-  toast("Confirmado ✓ entrou nas suas contas.");
-  render();
+  if (!auto) { toast("Confirmado ✓ entrou nas suas contas."); render(); }
 }
 async function ignorarTxBanco(id, btn) {
   if (btn) btn.disabled = true;

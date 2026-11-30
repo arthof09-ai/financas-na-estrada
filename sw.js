@@ -1,5 +1,5 @@
 /* Finanças na Estrada — service worker (offline + instalável + notificações) */
-const CACHE = "financas-na-estrada-v14";
+const CACHE = "financas-na-estrada-v15";
 const ARQUIVOS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
