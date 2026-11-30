@@ -1,0 +1,90 @@
+// PONTE DO BANCO — puxa as transações da Pluggy para a tabela transacoes_banco.
+// O app mostra as pendentes em "A confirmar"; nada entra nos totais sem o toque do dono.
+// Segredos (Supabase > Edge Functions > Secrets):
+//   PLUGGY_CLIENT_ID, PLUGGY_CLIENT_SECRET
+// Chamada: só com Authorization: Bearer <chave Secret do projeto> (o cron diário).
+// Deploy: Verify JWT DESLIGADO (a função verifica a chave ela própria, como a avisos-diarios).
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const PLUGGY = "https://api.pluggy.ai";
+
+function fonteSugerida(banco: string, tipo: string, descricao: string): string {
+  const d = (descricao || "").toUpperCase();
+  if (tipo !== "CREDIT") return "gasto";
+  if (d.includes("H.FORTE") || d.includes("HFORTE") || d.includes("H FORTE")) return "hforte";
+  if (banco === "Digio") return "uber99"; // Uber Conta: o que entra é repasse Uber/99
+  if (d.includes("UBER") || d.includes("99PAY") || d.includes("99 ")) return "uber99";
+  if (d.includes("PIX")) return "pix";
+  return "outros";
+}
+
+async function pluggyKey(clientId: string, clientSecret: string): Promise<string> {
+  const r = await fetch(`${PLUGGY}/auth`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ clientId, clientSecret }),
+  });
+  if (!r.ok) throw new Error(`Pluggy auth falhou: ${r.status}`);
+  const j = await r.json();
+  return j.apiKey as string;
+}
+
+async function pluggyGet(apiKey: string, path: string): Promise<any> {
+  const r = await fetch(`${PLUGGY}${path}`, { headers: { "X-API-KEY": apiKey } });
+  if (!r.ok) throw new Error(`Pluggy GET ${path} falhou: ${r.status}`);
+  return await r.json();
+}
+
+Deno.serve(async (req) => {
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (req.headers.get("Authorization") !== `Bearer ${serviceKey}`) {
+    return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
+  }
+  const clientId = Deno.env.get("PLUGGY_CLIENT_ID");
+  const clientSecret = Deno.env.get("PLUGGY_CLIENT_SECRET");
+  if (!clientId || !clientSecret) {
+    return new Response(JSON.stringify({ error: "segredos Pluggy em falta" }), { status: 500 });
+  }
+
+  const supabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
+  const { data: itens, error } = await supabase.from("ponte_itens").select("item_id, user_id, banco");
+  if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500 });
+
+  const apiKey = await pluggyKey(clientId, clientSecret);
+  const desde = new Date(Date.now() - 45 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+
+  let novas = 0;
+  const porBanco: Record<string, number> = {};
+  for (const item of itens ?? []) {
+    const contas = await pluggyGet(apiKey, `/accounts?itemId=${item.item_id}`);
+    for (const conta of contas.results ?? []) {
+      if (conta.type !== "BANK" && conta.type !== "CREDIT") continue; // investimentos não têm transações
+      const txs = await pluggyGet(apiKey, `/transactions?accountId=${conta.id}&from=${desde}&pageSize=100`);
+      const linhas = (txs.results ?? []).map((t: any) => ({
+        id: t.id,
+        user_id: item.user_id,
+        item_id: item.item_id,
+        account_id: conta.id,
+        banco: item.banco,
+        data: String(t.date).slice(0, 10),
+        valor: t.amount,
+        descricao: t.description ?? "",
+        tipo: t.type ?? "",
+        fonte_sugerida: fonteSugerida(item.banco, t.type ?? "", t.description ?? ""),
+      }));
+      if (linhas.length) {
+        const { data: ins, error: e2 } = await supabase
+          .from("transacoes_banco")
+          .upsert(linhas, { onConflict: "id", ignoreDuplicates: true })
+          .select("id");
+        if (e2) return new Response(JSON.stringify({ error: e2.message }), { status: 500 });
+        novas += ins?.length ?? 0;
+        porBanco[item.banco] = (porBanco[item.banco] ?? 0) + (ins?.length ?? 0);
+      }
+    }
+  }
+  return new Response(JSON.stringify({ ok: true, itens: itens?.length ?? 0, novas, porBanco }), {
+    headers: { "Content-Type": "application/json" },
+  });
+});
