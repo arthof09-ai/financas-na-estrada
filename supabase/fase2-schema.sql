@@ -127,7 +127,7 @@ begin
   join auth.users u on u.id = e.user_id
   left join lateral (
     select
-      (select count(distinct l ->> 'data')
+      (select count(distinct l ->> 'data')::integer
          from jsonb_array_elements(coalesce(e.estado -> 'lancamentos', '[]'::jsonb)) as l
         where l ->> 'estado' = 'confirmado'
           and l ->> 'fonte' <> 'gasto'
