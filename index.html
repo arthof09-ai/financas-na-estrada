@@ -648,6 +648,11 @@ function renderHoje() {
     <div class="medio">${rotuloDia(dia)}</div>
     <button id="diaSeg" type="button" ${dia >= hoje ? "disabled" : ""}>›</button>
   </div>
+  ${bancoPendentes.length ? `<div class="grupo" id="cardBancoHoje" style="cursor:pointer">
+    <h2>🏦 Do banco — a confirmar</h2>
+    <div class="linha"><span>${bancoPendentes.length} movimentação(ões) à espera da sua confirmação</span><span>›</span></div>
+    <div class="pequeno">Toque para ver e confirmar — só entra nas contas com o seu toque.</div>
+  </div>` : ""}
   <div class="grupo">
     <h2>💰 Sua diária</h2>
     <div class="pequeno">Sobrou ${dia === hoje ? "hoje" : "no dia"}</div>
@@ -679,6 +684,7 @@ function renderHoje() {
     ${lancs.length ? lancs.map(l => linhaLancamento(l)).join("") : '<div class="vazio">Nenhum lançamento neste dia.</div>'}
   </div>`;
   $("#diaAnt").onclick = () => { UI.dia = somaDias(UI.dia, -1); renderHoje(); };
+  const cardBanco = $("#cardBancoHoje"); if (cardBanco) cardBanco.onclick = () => irPara("lancamentos");
   $("#diaSeg").onclick = () => { if (UI.dia < hojeISO()) { UI.dia = somaDias(UI.dia, 1); renderHoje(); } };
   ligarCliquesLancamentos($("#tela-hoje"));
   /* Botão "Já paguei" dentro do próprio aviso (pedido do Mestre, 29/11/2026):
@@ -742,7 +748,22 @@ function renderLancamentos() {
   for (const l of S.lancamentos) (porDia[l.data] ??= []).push(l);
   const diasOrd = Object.keys(porDia).sort().reverse();
   const anosOrd = Object.keys(S.anos).sort().reverse();
+  const bancoGrupo = bancoPendentes.length ? `<div class="grupo">
+    <h2>🏦 Do banco — a confirmar (${bancoPendentes.length})</h2>
+    <div class="pequeno">O banco mandou estas movimentações. Confira a fonte e toque em <b>Confirmar</b> — só aí entram nas suas contas. O que não for seu, toque em <b>Ignorar</b>.</div>
+    ${bancoPendentes.map(tx => `
+      <div class="linha" style="align-items:flex-start">
+        <span><b>${tx.tipo === "DEBIT" ? "−" : "+"} ${fmt(Math.abs(Number(tx.valor) || 0))}</b><br>
+        <span class="pequeno">${esc(tx.banco)} · ${dataCurta(tx.data)}<br>${esc(tx.descricao || "")}</span></span>
+        <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center">
+          <select data-fonte-tx="${tx.id}">${FONTES_CONFIRMAR.map(f => `<option value="${f}"${f === fontePadraoTx(tx) ? " selected" : ""}>${FONTES[f].icone} ${FONTES[f].nome}</option>`).join("")}</select>
+          <button class="btn peq" data-conf-tx="${tx.id}">Confirmar</button>
+          <button class="btn peq sec" data-ign-tx="${tx.id}">Ignorar</button>
+        </span>
+      </div>`).join("")}
+  </div>` : "";
   $("#tela-lancamentos").innerHTML = `
+  ${bancoGrupo}
   <div class="grupo">
     <h2>💠 A confirmar (Pix)</h2>
     ${pixPend.length ? pixPend.map(p => `
@@ -780,6 +801,8 @@ function renderLancamentos() {
         <div class="pequeno">${(h.km || 0).toLocaleString("pt-BR")} km · ${h.dias || "—"} dias trabalhados · R$/km ${rk == null ? "—" : "R$ " + fmtKm(rk)}</div>`;
       }).join("")}` : '<div class="vazio">Nenhum mês fechado ainda. Eles entram pela importação dos seus dados (Perfil) ou quando o mês virar.</div>'}
   </div>`;
+  $$("[data-conf-tx]").forEach(b => b.onclick = () => confirmarTxBanco(b.dataset.confTx, b));
+  $$("[data-ign-tx]").forEach(b => b.onclick = () => ignorarTxBanco(b.dataset.ignTx, b));
   $$("[data-classif]").forEach(b => b.onclick = () => classificarPix(b.dataset.classif));
   $$("[data-dividir]").forEach(b => b.onclick = () => dividirPix(b.dataset.dividir));
   $$("[data-bolo-chegou]").forEach(b => b.onclick = () => boloPixChegou(b.dataset.boloChegou));
@@ -1354,7 +1377,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 13;
+const BUILD_APP = 14;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
@@ -1416,6 +1439,51 @@ async function sincronizarEntrada() {
     nuvemPronta = false;
     mostrarAvisoNuvem();
   }
+}
+/* ---------- ponte do banco: transações a confirmar (v14) ---------- */
+let bancoPendentes = [];
+const FONTES_CONFIRMAR = ["uber99", "hforte", "pirulito", "bolo", "outros", "gasto"];
+function fontePadraoTx(tx) {
+  if (FONTES_CONFIRMAR.includes(tx.fonte_sugerida)) return tx.fonte_sugerida;
+  return tx.tipo === "DEBIT" ? "gasto" : "outros";
+}
+async function carregarBancoPendentes() {
+  if (!sb || !sessao) return;
+  try {
+    const { data, error } = await sb.from("transacoes_banco")
+      .select("id,banco,data,valor,descricao,tipo,fonte_sugerida")
+      .eq("estado", "pendente")
+      .order("data", { ascending: false })
+      .order("criado_em", { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    bancoPendentes = data || [];
+  } catch (e) { /* sem rede agora: fica a lista anterior */ }
+}
+async function confirmarTxBanco(id, btn) {
+  const tx = bancoPendentes.find(t => t.id === id); if (!tx) return;
+  const sel = document.querySelector('select[data-fonte-tx="' + id + '"]');
+  const fonte = sel ? sel.value : fontePadraoTx(tx);
+  const lanc = { id: uid(), data: tx.data, hora: "", fonte: fonte, valor: Math.abs(Number(tx.valor) || 0), nota: (tx.descricao || "").slice(0, 80), estado: "confirmado", bancoTxId: tx.id };
+  if (btn) btn.disabled = true;
+  try {
+    const { error } = await sb.from("transacoes_banco").update({ estado: "confirmada", lancamento_id: lanc.id }).eq("id", id);
+    if (error) throw error;
+  } catch (e) { toast("Não consegui confirmar agora (sem rede?). Tente de novo."); if (btn) btn.disabled = false; return; }
+  S.lancamentos.push(lanc);
+  guardar();
+  bancoPendentes = bancoPendentes.filter(t => t.id !== id);
+  toast("Confirmado ✓ entrou nas suas contas.");
+  render();
+}
+async function ignorarTxBanco(id, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const { error } = await sb.from("transacoes_banco").update({ estado: "ignorada" }).eq("id", id);
+    if (error) throw error;
+  } catch (e) { toast("Não consegui ignorar agora (sem rede?). Tente de novo."); if (btn) btn.disabled = false; return; }
+  bancoPendentes = bancoPendentes.filter(t => t.id !== id);
+  render();
 }
 function mostrarLogin() {
   $("#telaLogin").hidden = false;
@@ -1492,7 +1560,7 @@ async function iniciar() {
   }
   const veioDoLink = await aplicarLinkSetup();
   if (!veioDoLink) carregar();
-  if (sb && sessao) await sincronizarEntrada();
+  if (sb && sessao) { await sincronizarEntrada(); await carregarBancoPendentes(); }
   SECOES_ATIVAS = (sessao && sessao.user && sessao.user.email === DONO_EMAIL)
     ? SECOES.concat([{ id: "dev", titulo: "🛠️ Desenvolvedor" }])
     : SECOES;
@@ -1528,21 +1596,22 @@ async function iniciar() {
   document.addEventListener("visibilitychange", async () => {
     if (document.hidden || !sb || !sessao) return;
     await sincronizarEntrada();
+    await carregarBancoPendentes();
     render();
   });
   // Botão "Tentar de novo" do aviso de nuvem + nova tentativa automática
   // quando a internet voltar: a ligação à conta nunca fica morta em
   // silêncio à espera de o usuário adivinhar.
   const btnNuvem = $("#btnRetentarNuvem");
-  if (btnNuvem) btnNuvem.onclick = async () => { if (!sb || !sessao) return; await sincronizarEntrada(); render(); };
-  window.addEventListener("online", async () => { if (!sb || !sessao) return; await sincronizarEntrada(); render(); });
+  if (btnNuvem) btnNuvem.onclick = async () => { if (!sb || !sessao) return; await sincronizarEntrada(); await carregarBancoPendentes(); render(); };
+  window.addEventListener("online", async () => { if (!sb || !sessao) return; await sincronizarEntrada(); await carregarBancoPendentes(); render(); });
   // Vigia permanente (v6): de 5 em 5 minutos, com o app aberto, volta a
   // ler a nuvem e confirma a versão — sem depender de eventos que podem
   // não chegar (o visibilitychange nem sempre dispara no Android).
   verificarVersaoApp();
   setInterval(async () => {
     if (document.hidden) return;
-    if (sb && sessao) { await sincronizarEntrada(); render(); }
+    if (sb && sessao) { await sincronizarEntrada(); await carregarBancoPendentes(); render(); }
     verificarVersaoApp();
   }, 5 * 60 * 1000);
   // Se um service worker novo tomar conta da página, recarrega uma vez
