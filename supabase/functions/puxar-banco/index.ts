@@ -56,35 +56,45 @@ Deno.serve(async (req) => {
 
   let novas = 0;
   const porBanco: Record<string, number> = {};
+  const erros: string[] = [];
   for (const item of itens ?? []) {
-    const contas = await pluggyGet(apiKey, `/accounts?itemId=${item.item_id}`);
-    for (const conta of contas.results ?? []) {
-      if (conta.type !== "BANK" && conta.type !== "CREDIT") continue; // investimentos não têm transações
-      const txs = await pluggyGet(apiKey, `/transactions?accountId=${conta.id}&from=${desde}&pageSize=100`);
-      const linhas = (txs.results ?? []).map((t: any) => ({
-        id: t.id,
-        user_id: item.user_id,
-        item_id: item.item_id,
-        account_id: conta.id,
-        banco: item.banco,
-        data: String(t.date).slice(0, 10),
-        valor: t.amount,
-        descricao: t.description ?? "",
-        tipo: t.type ?? "",
-        fonte_sugerida: fonteSugerida(item.banco, t.type ?? "", t.description ?? ""),
-      }));
-      if (linhas.length) {
-        const { data: ins, error: e2 } = await supabase
-          .from("transacoes_banco")
-          .upsert(linhas, { onConflict: "id", ignoreDuplicates: true })
-          .select("id");
-        if (e2) return new Response(JSON.stringify({ error: e2.message }), { status: 500 });
-        novas += ins?.length ?? 0;
-        porBanco[item.banco] = (porBanco[item.banco] ?? 0) + (ins?.length ?? 0);
+    try {
+      const contas = await pluggyGet(apiKey, `/accounts?itemId=${item.item_id}`);
+      for (const conta of contas.results ?? []) {
+        if (conta.type !== "BANK" && conta.type !== "CREDIT") continue; // investimentos não têm transações
+        try {
+          const txs = await pluggyGet(apiKey, `/transactions?accountId=${conta.id}&from=${desde}&pageSize=100`);
+          const linhas = (txs.results ?? []).map((t: any) => ({
+            id: t.id,
+            user_id: item.user_id,
+            item_id: item.item_id,
+            account_id: conta.id,
+            banco: item.banco,
+            data: String(t.date).slice(0, 10),
+            valor: t.amount,
+            descricao: t.description ?? "",
+            tipo: t.type ?? "",
+            fonte_sugerida: fonteSugerida(item.banco, t.type ?? "", t.description ?? ""),
+          }));
+          if (linhas.length) {
+            const { data: ins, error: e2 } = await supabase
+              .from("transacoes_banco")
+              .upsert(linhas, { onConflict: "id", ignoreDuplicates: true })
+              .select("id");
+            if (e2) { erros.push(item.banco + ": gravar falhou: " + e2.message); continue; }
+            novas += ins?.length ?? 0;
+            porBanco[item.banco] = (porBanco[item.banco] ?? 0) + (ins?.length ?? 0);
+          }
+        } catch (e) {
+          // Uma conta/banco com a ligação partida NÃO pode parar os outros.
+          erros.push(item.banco + ": " + (e as Error).message);
+        }
       }
+    } catch (e) {
+      erros.push(item.banco + ": " + (e as Error).message);
     }
   }
-  return new Response(JSON.stringify({ ok: true, itens: itens?.length ?? 0, novas, porBanco }), {
+  return new Response(JSON.stringify({ ok: true, itens: itens?.length ?? 0, novas, porBanco, erros }), {
     headers: { "Content-Type": "application/json" },
   });
 });
