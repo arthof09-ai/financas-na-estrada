@@ -10,8 +10,19 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const PLUGGY = "https://api.pluggy.ai";
 
-function fonteSugerida(banco: string, tipo: string, descricao: string): string {
-  const d = (descricao || "").toUpperCase();
+// REGRA DO DONO (30/11/2026): a diária vira às 04:00, não à meia-noite — quem trabalha
+// na pernoite (até às 2h/3h) ainda está na diária do dia anterior; o dia seguinte só
+// começa a contar a partir das 04:00. Converte o instante da Pluggy (UTC) para a data
+// da diária no Recife (UTC-3, sem horário de verão desde 2019).
+function dataDiaria(iso: string): string {
+  const ms = new Date(iso).getTime();
+  if (isNaN(ms)) return String(iso).slice(0, 10);
+  const recife = new Date(ms - 3 * 3600 * 1000);
+  if (recife.getUTCHours() < 4) recife.setUTCDate(recife.getUTCDate() - 1);
+  return recife.toISOString().slice(0, 10);
+}
+
+function fonteSugerida(banco: string, tipo: string, descricao: string): string {  const d = (descricao || "").toUpperCase();
   if (tipo !== "CREDIT") return "gasto";
   if (d.includes("H.FORTE") || d.includes("HFORTE") || d.includes("H FORTE")) return "hforte";
   if (banco === "Digio") return "uber99"; // Uber Conta: o que entra é repasse Uber/99
@@ -56,6 +67,8 @@ Deno.serve(async (req) => {
   const desde = new Date(Date.now() - 45 * 24 * 3600 * 1000).toISOString().slice(0, 10);
 
   let novas = 0;
+  let corrigidas = 0;
+  const vistas = new Map<string, string>();
   const porBanco: Record<string, number> = {};
   const erros: string[] = [];
   for (const item of itens ?? []) {
@@ -76,13 +89,14 @@ Deno.serve(async (req) => {
               item_id: item.item_id,
               account_id: conta.id,
               banco: item.banco,
-              data: String(t.date).slice(0, 10),
+              data: dataDiaria(t.date),
               valor: t.amount,
               descricao: t.description ?? "",
               tipo: t.type ?? "",
               fonte_sugerida: fonteSugerida(item.banco, t.type ?? "", t.description ?? ""),
             }));
             if (linhas.length) {
+              for (const l of linhas) vistas.set(l.id, l.data);
               const { data: ins, error: e2 } = await supabase
                 .from("transacoes_banco")
                 .upsert(linhas, { onConflict: "id", ignoreDuplicates: true })
@@ -103,7 +117,27 @@ Deno.serve(async (req) => {
       erros.push(item.banco + ": " + (e as Error).message);
     }
   }
-  return new Response(JSON.stringify({ ok: true, itens: itens?.length ?? 0, novas, porBanco, erros }), {
+  // Corrigir as datas das PENDENTES antigas (gravadas pela regra velha: data UTC, sem a
+  // viragem das 04:00). Confirmadas e ignoradas NÃO se toca — já viraram lançamento.
+  if (vistas.size) {
+    const { data: atuais } = await supabase
+      .from("transacoes_banco")
+      .select("id, data")
+      .in("id", [...vistas.keys()])
+      .eq("estado", "pendente");
+    for (const a of atuais ?? []) {
+      const certa = vistas.get(a.id);
+      if (certa && certa !== a.data) {
+        const { error: e3 } = await supabase
+          .from("transacoes_banco")
+          .update({ data: certa })
+          .eq("id", a.id)
+          .eq("estado", "pendente");
+        if (!e3) corrigidas++;
+      }
+    }
+  }
+  return new Response(JSON.stringify({ ok: true, itens: itens?.length ?? 0, novas, corrigidas, porBanco, erros }), {
     headers: { "Content-Type": "application/json" },
   });
 });
