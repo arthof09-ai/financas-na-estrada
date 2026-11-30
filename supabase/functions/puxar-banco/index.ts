@@ -1,4 +1,5 @@
-// PONTE DO BANCO — puxa as transações da Pluggy para a tabela transacoes_banco.
+// PONTE DO BANCO — puxa as transações da Pluggy (GET /v2/transactions, cursor) para a tabela transacoes_banco.
+// (O GET /transactions antigo foi desligado pela Pluggy para aplicações criadas depois de 2026-06-02: devolvia 410.)
 // O app mostra as pendentes em "A confirmar"; nada entra nos totais sem o toque do dono.
 // Segredos (Supabase > Edge Functions > Secrets):
 //   PLUGGY_CLIENT_ID, PLUGGY_CLIENT_SECRET
@@ -63,28 +64,36 @@ Deno.serve(async (req) => {
       for (const conta of contas.results ?? []) {
         if (conta.type !== "BANK" && conta.type !== "CREDIT") continue; // investimentos não têm transações
         try {
-          const txs = await pluggyGet(apiKey, `/transactions?accountId=${conta.id}&from=${desde}&pageSize=100`);
-          const linhas = (txs.results ?? []).map((t: any) => ({
-            id: t.id,
-            user_id: item.user_id,
-            item_id: item.item_id,
-            account_id: conta.id,
-            banco: item.banco,
-            data: String(t.date).slice(0, 10),
-            valor: t.amount,
-            descricao: t.description ?? "",
-            tipo: t.type ?? "",
-            fonte_sugerida: fonteSugerida(item.banco, t.type ?? "", t.description ?? ""),
-          }));
-          if (linhas.length) {
-            const { data: ins, error: e2 } = await supabase
-              .from("transacoes_banco")
-              .upsert(linhas, { onConflict: "id", ignoreDuplicates: true })
-              .select("id");
-            if (e2) { erros.push(item.banco + ": gravar falhou: " + e2.message); continue; }
-            novas += ins?.length ?? 0;
-            porBanco[item.banco] = (porBanco[item.banco] ?? 0) + (ins?.length ?? 0);
-          }
+          let after: string | null = null;
+          let paginas = 0;
+          do {
+            const qs = new URLSearchParams({ accountId: conta.id, dateFrom: desde });
+            if (after) qs.set("after", after);
+            const pagina = await pluggyGet(apiKey, "/v2/transactions?" + qs.toString());
+            const linhas = (pagina.results ?? []).map((t: any) => ({
+              id: t.id,
+              user_id: item.user_id,
+              item_id: item.item_id,
+              account_id: conta.id,
+              banco: item.banco,
+              data: String(t.date).slice(0, 10),
+              valor: t.amount,
+              descricao: t.description ?? "",
+              tipo: t.type ?? "",
+              fonte_sugerida: fonteSugerida(item.banco, t.type ?? "", t.description ?? ""),
+            }));
+            if (linhas.length) {
+              const { data: ins, error: e2 } = await supabase
+                .from("transacoes_banco")
+                .upsert(linhas, { onConflict: "id", ignoreDuplicates: true })
+                .select("id");
+              if (e2) { erros.push(item.banco + ": gravar falhou: " + e2.message); break; }
+              novas += ins?.length ?? 0;
+              porBanco[item.banco] = (porBanco[item.banco] ?? 0) + (ins?.length ?? 0);
+            }
+            after = pagina.next ?? null;
+            paginas++;
+          } while (after && paginas < 10);
         } catch (e) {
           // Uma conta/banco com a ligação partida NÃO pode parar os outros.
           erros.push(item.banco + ": " + (e as Error).message);
