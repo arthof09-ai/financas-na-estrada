@@ -410,6 +410,14 @@ const ganhosConfirmados = lista => lista.filter(l => l.fonte !== "gasto" && l.fo
 function totalDiaFonte(dia) {
   const out = {};
   for (const l of ganhosConfirmados(lancDia(dia))) out[l.fonte] = r2((out[l.fonte] || 0) + l.valor);
+  /* Tiradas COM fonte escolhida (v17, pedido do Mestre 30/11/2026): baixam também
+     a fonte de onde foram tiradas — sem isto o "De onde veio" ficava a mentir. */
+  for (const l of lancDia(dia)) {
+    if (l.fonte === "ajuste" && l.deFonte && l.estado === "confirmado" && out[l.deFonte] != null) {
+      out[l.deFonte] = r2(out[l.deFonte] - l.valor);
+      if (out[l.deFonte] <= 0) delete out[l.deFonte];
+    }
+  }
   return out;
 }
 function somaDia(dia) {
@@ -469,8 +477,9 @@ function recordesAtuais() {
   const porDia = {};
   for (const l of S.lancamentos) {
     if (l.fonte === "gasto" || l.estado !== "confirmado") continue;
-    const k = l.data + "|" + l.fonte;
-    porDia[k] = porDia[k] || { data: l.data, fonte: l.fonte, total: 0 };
+    const fEfetiva = l.fonte === "ajuste" && l.deFonte ? l.deFonte : l.fonte;
+    const k = l.data + "|" + fEfetiva;
+    porDia[k] = porDia[k] || { data: l.data, fonte: fEfetiva, total: 0 };
     porDia[k].total = r2(porDia[k].total + (l.fonte === "ajuste" ? -l.valor : l.valor));
   }
   const boloExtra = S.vendasBolo.filter(v => v.estado === "aguardando").map(v => ({ data: v.data, total: v.valor }));
@@ -703,7 +712,7 @@ function linhaLancamento(l) {
   const f = FONTES[l.fonte] || FONTES.outros;
   const pend = l.estado === "pendente" ? ' <span class="chip">a aguardar Pix</span>' : "";
   return `<div class="linha tocavel" data-lanc="${l.id}">
-    <span>${f.icone} ${esc(f.nome)}${l.nota ? `<br><span class="pequeno">${esc(l.nota)}</span>` : ""}${l.hora ? `<br><span class="pequeno">${esc(l.hora)}</span>` : ""}${pend}</span>
+    <span>${f.icone} ${esc(f.nome)}${l.nota ? `<br><span class="pequeno">${esc(l.nota)}</span>` : ""}${l.fonte === "ajuste" && l.deFonte && FONTES[l.deFonte] ? `<br><span class="pequeno">tirado de ${FONTES[l.deFonte].icone} ${esc(FONTES[l.deFonte].nome)}</span>` : ""}${l.hora ? `<br><span class="pequeno">${esc(l.hora)}</span>` : ""}${pend}</span>
     <span class="${l.fonte === "gasto" || l.fonte === "ajuste" ? "valor-neg" : "valor-pos"}">${l.fonte === "gasto" || l.fonte === "ajuste" ? "−" : "+"} ${fmt(l.valor)}</span></div>`;
 }
 function ligarCliquesLancamentos(raiz) {
@@ -864,6 +873,8 @@ function editarLancamento(id) {
   abrirModal(`<h3>${f.icone} ${esc(f.nome)}</h3>
     <div class="campo"><label>Valor (R$)</label><input id="eValor" type="number" inputmode="decimal" min="0" step="0.01" value="${l.valor}"></div>
     <div class="campo"><label>Data</label><input id="eData" type="date" value="${l.data}"></div>
+    ${l.fonte !== "gasto" && l.fonte !== "ajuste" && ORDEM_FONTES.includes(l.fonte) ? `<div class="campo"><label>Fonte</label><select id="eFonte">${ORDEM_FONTES.map(x => `<option value="${x}" ${x === l.fonte ? "selected" : ""}>${FONTES[x].icone} ${FONTES[x].nome}</option>`).join("")}</select></div>` : ""}
+    ${l.fonte === "ajuste" ? `<div class="campo"><label>Tirar de onde?</label><select id="eDeFonte"><option value="">Não importa a fonte</option>${ORDEM_FONTES.map(x => `<option value="${x}" ${x === l.deFonte ? "selected" : ""}>${FONTES[x].icone} ${FONTES[x].nome}</option>`).join("")}</select></div>` : ""}
     <div class="campo"><label>Nota</label><input id="eNota" type="text" maxlength="200" value="${esc(l.nota || "")}"></div>
     <div class="modal-botoes"><button class="btn perigo" id="eApagar">Apagar</button><button class="btn sec" id="eCanc">Voltar</button><button class="btn" id="eSalvar">Salvar</button></div>`);
   $("#eCanc").onclick = fecharModal;
@@ -871,6 +882,8 @@ function editarLancamento(id) {
     const v = parseFloat($("#eValor").value.replace(",", "."));
     if (!(v > 0)) { toast("Valor inválido"); return; }
     l.valor = r2(v); l.data = $("#eData").value || l.data; l.nota = $("#eNota").value.slice(0, 200);
+    const ef = $("#eFonte"); if (ef) l.fonte = ef.value;
+    const edf = $("#eDeFonte"); if (edf) { if (edf.value) l.deFonte = edf.value; else delete l.deFonte; }
     guardar(); fecharModal(); toast("Lançamento atualizado ✓"); render();
   };
   $("#eApagar").onclick = () => confirmar("Apagar lançamento?", `${f.nome} de ${fmt(l.valor)} (${rotuloDia(l.data)}) será apagado.`, "Apagar", () => {
@@ -1277,6 +1290,7 @@ function folhaValor(fonte) {
     </div>
     <div class="campo"><label>Ou escreva o valor (R$)</label><input id="vCustom" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
     ${ehGasto ? "" : `<div class="campo"><label>Como recebeu</label><div class="seg" id="vForma"><button type="button" data-forma="dinheiro" class="sel">💵 Dinheiro</button><button type="button" data-forma="pix">💠 Pix</button></div></div>`}
+    ${fonte === "ajuste" ? `<div class="campo"><label>Tirar de onde?</label><select id="vDeFonte"><option value="">Não importa a fonte (baixa só o total do dia)</option>${ORDEM_FONTES.map(x => `<option value="${x}">${FONTES[x].icone} ${FONTES[x].nome}</option>`).join("")}</select><div class="pequeno">Escolhendo a fonte, a baixa aparece também no "De onde veio" e nos recordes dela.</div></div>` : ""}
     <div class="campo"><label>Dia</label><input id="vData" type="date" value="${hojeISO()}"></div>
     <div class="campo"><label>Nota (opcional)</label><input id="vNota" type="text" maxlength="200" placeholder=""></div>
     <div class="modal-botoes"><button class="btn sec" id="fVolta">Voltar</button><button class="btn" id="fConf">Confirmar</button></div>`);
@@ -1290,7 +1304,9 @@ function folhaValor(fonte) {
     if (!(valor > 0)) { toast("Escolha ou escreva um valor"); return; }
     const data = $("#vData").value || hojeISO();
     const nota = $("#vNota").value.trim().slice(0, 200);
-    guardarLancamento({ id: uid(), data, hora: data === hojeISO() ? agoraHora() : "", fonte, valor, nota: nota || (ehGasto ? "" : (forma === "pix" ? "Recebido por Pix" : "Recebido em dinheiro")), estado: "confirmado" }, false);
+    const novo = { id: uid(), data, hora: data === hojeISO() ? agoraHora() : "", fonte, valor, nota: nota || (ehGasto ? "" : (forma === "pix" ? "Recebido por Pix" : "Recebido em dinheiro")), estado: "confirmado" };
+    if (fonte === "ajuste") { const df = $("#vDeFonte") ? $("#vDeFonte").value : ""; if (df) novo.deFonte = df; }
+    guardarLancamento(novo, false);
   };
 }
 function folhaBolo() {
@@ -1380,7 +1396,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 16;
+const BUILD_APP = 17;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
