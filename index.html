@@ -1414,7 +1414,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 20;
+const BUILD_APP = 21;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
@@ -1504,7 +1504,11 @@ async function carregarBancoPendentes() {
    em diante — o passado fica manual, para não duplicar o que ele já
    lançou à mão. No fim do teste, ele compara com o app da Uber e decide
    se fica automático ou volta tudo a manual. */
-const TESTE_AUTO_INICIO = "2026-11-30";
+/* PAUSADO em 30/11/2026 (v21): a cópia da Digio despejou os repasses de
+   28+29+30/11 todos com a data de 30/11 (R$ 850,84) e o automático
+   lançou tudo num dia só. A limpeza desfez e as transações voltaram a
+   pendentes. O teste recomeça quando o atraso estiver separado por dia. */
+const TESTE_AUTO_INICIO = "2099-01-01";
 async function autoConfirmarUberTeste() {
   const alvo = bancoPendentes.filter(tx => tx.banco === "Digio" && tx.tipo === "CREDIT" && tx.data >= TESTE_AUTO_INICIO);
   if (!alvo.length) return;
