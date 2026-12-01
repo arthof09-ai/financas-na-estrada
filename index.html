@@ -169,7 +169,10 @@ const r2 = v => Math.round(v * 100) / 100;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 function pad(n) { return String(n).padStart(2, "0"); }
-function hojeISO() { const d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+/* REGRA DO DONO (30/11/2026): o dia do app vira às 04:00, não à meia-noite.
+   Quem trabalha na pernoite (até às 2h/3h) ainda está no dia anterior;
+   o dia seguinte só começa a contar a partir das 04:00. */
+function hojeISO() { const d = new Date(); if (d.getHours() < 4) d.setDate(d.getDate() - 1); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
 function agoraHora() { const d = new Date(); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
 function mesDe(dia) { return dia.slice(0, 7); }
 function diasNoMes(mes) { const [y, m] = mes.split("-").map(Number); return new Date(y, m, 0).getDate(); }
@@ -1377,7 +1380,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 15;
+const BUILD_APP = 16;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
