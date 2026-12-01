@@ -394,7 +394,7 @@ function juntarRecordes(base, calc) {
 const CHAVE = "financasNaEstrada.v1";
 function estadoVazio() {
   return {
-    settings: { metaMes: 0, diasPlanejados: 24, modoPlano: "mes", folgasSemana: [], diasPorMes: {}, precoBolo: 10, bancoBolo: "", pluggyId: "", pluggySecret: "", produtoNome: "bolo de pote", produtoAtivo: true },
+    settings: { metaMes: 0, diasPlanejados: 24, modoPlano: "mes", folgasSemana: [], diasPorMes: {}, testeExtraFolga: false, folgasPorSemana: 2, precoBolo: 10, bancoBolo: "", pluggyId: "", pluggySecret: "", produtoNome: "bolo de pote", produtoAtivo: true },
     lancamentos: [],   // {id, data, hora, fonte, valor, nota, estado:'confirmado'|'pendente', vendaId?, pixId?}
     pix: [],           // {id, data, hora, valor, restante, nota}
     vendasBolo: [],    // {id, data, hora, qtd, acrescimo, valor, pagamento:'dinheiro'|'pix', estado:'confirmada'|'aguardando'|'casada'}
@@ -460,6 +460,27 @@ function diasTrabalhadosMes(mes, antesDeDia) {
     if (l.valor > 0) set.add(l.data);
   }
   return set.size;
+}
+/* Teste do EXTRA DE FOLGA (v22, desenho do Mestre em 01/12/2026): a folga
+   dele nao tem dia fixo — e uma COTA (folgasPorSemana). A conta fecha pela
+   semana (seg-dom): dias trabalhados alem do plano (7 - folgas) sao EXTRA,
+   escolhidos pelos dias de MENOR ganho (palavra dele), e o ganho deles NAO
+   conta na meta da semana. No dia e no mes tudo continua como sempre.
+   Desligado (testeExtraFolga=false), nada muda. Durante a semana o extra e
+   provisorio: um descanso a mais ate domingo pode desfaze-lo. */
+function extraFolgaDaSemana(segunda) {
+  const ligado = !!S.settings.testeExtraFolga;
+  const f = parseInt(S.settings.folgasPorSemana);
+  const folgas = Math.min(6, Math.max(0, isNaN(f) ? 2 : f));
+  const dias = [];
+  for (let i = 0; i < 7; i++) { const d = somaDias(segunda, i); dias.push({ data: d, ganho: r2(somaDia(d).entrou) }); }
+  const totalSemana = r2(dias.reduce((t, x) => t + x.ganho, 0));
+  const trabalhados = dias.filter(x => x.ganho > 0);
+  const plano = 7 - folgas;
+  const qtdExtra = ligado ? Math.max(0, trabalhados.length - plano) : 0;
+  const extras = [...trabalhados].sort((a, b) => (a.ganho - b.ganho) || (a.data < b.data ? -1 : 1)).slice(0, qtdExtra);
+  const totalExtra = r2(extras.reduce((t, x) => t + x.ganho, 0));
+  return { ligado, folgas, plano, qtdExtra, extras, extraDatas: new Set(extras.map(x => x.data)), totalSemana, totalExtra, totalConta: r2(totalSemana - totalExtra) };
 }
 /* O plano de dias de trabalho de um mês, do jeito que o Mestre escolheu
    (decisão dele, 29/11/2026: as DUAS opções existem e ele escolhe):
@@ -642,7 +663,8 @@ function renderHoje() {
   if (metaCard) {
     const segH = segundaDe(hoje), domH = somaDias(segH, 6);
     let totH = 0; for (let i = 0; i < 7; i++) totH = r2(totH + somaDia(somaDias(segH, i)).entrou);
-    const faltaSem = Math.max(0, r2(metaCard.semanal - totH));
+    const efH = extraFolgaDaSemana(segH);
+    const faltaSem = Math.max(0, r2(metaCard.semanal - (efH.ligado ? efH.totalConta : totH)));
     const diasAteDom = diffDias(hoje, domH) + 1;
     semCard = { falta: faltaSem, dias: diasAteDom, porDia: faltaSem > 0 ? r2(faltaSem / diasAteDom) : 0 };
   }
@@ -651,17 +673,19 @@ function renderHoje() {
   let semHtml = "";
   {
     let totSem = 0, kmSem = 0, linhas = "";
+    const efSem = extraFolgaDaSemana(seg);
     const nomes = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
     for (let i = 0; i < 7; i++) {
       const d = somaDias(seg, i);
       const g = somaDia(d).entrou; totSem = r2(totSem + g);
       const km = S.dias[d] && S.dias[d].km ? S.dias[d].km : 0; kmSem += km;
-      linhas += `<tr class="${d === hoje ? "hoje" : ""}"><td>${nomes[i]} ${dataCurta(d).slice(0, 5)}</td><td>${g ? fmt(g) : "—"}</td><td>${km ? km.toLocaleString("pt-BR") : "—"}</td></tr>`;
+      linhas += `<tr class="${d === hoje ? "hoje" : ""}"><td>${nomes[i]} ${dataCurta(d).slice(0, 5)}${efSem.extraDatas.has(d) ? " ⭐" : ""}</td><td>${g ? fmt(g) : "—"}</td><td>${km ? km.toLocaleString("pt-BR") : "—"}</td></tr>`;
     }
     const rkSem = rsPorKm(totSem, kmSem);
+    const provSem = hoje <= dom;
     semHtml = `<table class="semana"><thead><tr><th>Dia</th><th>Ganhos</th><th>Km</th></tr></thead><tbody>${linhas}</tbody>
       <tfoot><tr><td>Total da semana</td><td>${fmt(totSem)}</td><td>${kmSem ? kmSem.toLocaleString("pt-BR") : "—"}</td></tr></tfoot></table>
-      <div class="pequeno">R$/km da semana: <b>${rkSem == null ? "— (sem km anotado nos dias)" : "R$ " + fmtKm(rkSem)}</b>${meta ? ` · Meta da semana: <b>${fmt(meta.semanal)}</b> · Falta <b>${fmt(Math.max(0, r2(meta.semanal - totSem)))}</b> — no seu ritmo, dá para buscar 💪` : ""}</div>`;
+      <div class="pequeno">R$/km da semana: <b>${rkSem == null ? "— (sem km anotado nos dias)" : "R$ " + fmtKm(rkSem)}</b>${meta ? ` · Meta da semana: <b>${fmt(meta.semanal)}</b> · Falta <b>${fmt(Math.max(0, r2(meta.semanal - (efSem.ligado ? efSem.totalConta : totSem))))}</b> — no seu ritmo, dá para buscar 💪` : ""}${efSem.ligado && efSem.qtdExtra > 0 ? `<br>⭐ Extra de folga: <b>${fmt(efSem.totalExtra)}</b> em ${efSem.qtdExtra} dia(s) — não conta na meta da semana${provSem ? " (por enquanto: a conta fecha no domingo)" : ""}` : ""}</div>`;
   }
   const avisos = avisosVencimento();
   const boloAguard = S.vendasBolo.filter(v => v.estado === "aguardando");
@@ -1124,6 +1148,7 @@ function renderMetas() {
     const mesAtual = mesDe(hojeISO());
     let modo = S.settings.modoPlano === "semana" ? "semana" : "mes";
     let folgas = new Set(Array.isArray(S.settings.folgasSemana) ? S.settings.folgasSemana : []);
+    let extraOn = !!S.settings.testeExtraFolga;
     const efetivoMes = (S.settings.diasPorMes && S.settings.diasPorMes[mesAtual]) || S.settings.diasPlanejados || 24;
     const ordem = [[1, "Seg"], [2, "Ter"], [3, "Qua"], [4, "Qui"], [5, "Sex"], [6, "Sáb"], [0, "Dom"]];
     abrirModal(`<h3>🎯 Meta do mês</h3>
@@ -1143,6 +1168,12 @@ function renderMetas() {
         <div class="campo"><label>Número geral (vale para os meses sem número próprio)</label><input id="mDiasGeral" type="number" inputmode="numeric" min="1" max="31" value="${S.settings.diasPlanejados}"></div>
       </div>
       <p class="pequeno">A diária e a meta da semana são calculadas sozinhas.</p>
+      <div style="margin-top:14px;border-top:1px solid rgba(127,127,127,.35);padding-top:10px">
+        <div class="campo"><label>🧪 Teste: extra de folga (a hora extra da semana)</label>
+          <button type="button" class="btn peq" id="extraBtn"></button></div>
+        <div class="campo"><label>Quantas folgas por semana? (só o número, sem dia fixo)</label><input id="mFolgasSemana" type="number" inputmode="numeric" min="0" max="6" value="${S.settings.folgasPorSemana == null ? 2 : S.settings.folgasPorSemana}"></div>
+        <p class="pequeno">Com o teste ligado: no fim da semana, os dias que você trabalhou <b>além do plano</b> — os de <b>menor ganho</b> — viram ⭐ extra e <b>não contam na meta da semana</b>. No dia e no mês, tudo continua igual. Desligar volta tudo ao que era.</p>
+      </div>
       <div class="modal-botoes"><button class="btn sec" id="mCanc">Voltar</button><button class="btn" id="mSalvar">Salvar</button></div>`);
     const pintar = () => {
       $("#planoBtnSemana").className = "btn peq" + (modo === "semana" ? "" : " sec");
@@ -1153,7 +1184,11 @@ function renderMetas() {
       $$("#folgaChips button").forEach(b => b.onclick = () => { const wd = Number(b.dataset.wd); if (folgas.has(wd)) folgas.delete(wd); else folgas.add(wd); pintar(); });
       const diasTrab = contarDiasPlano(mesAtual, [...folgas], null);
       $("#folgaResumo").textContent = `Folgas por semana: ${folgas.size}. Este mês tem ${diasTrab} dias de trabalho. O que conta é o NÚMERO de folgas na semana: se você trabalhar num dia marcado, a folga passa para outro dia e a conta continua a mesma.`;
+      const eb = $("#extraBtn");
+      eb.textContent = extraOn ? "🟢 Teste LIGADO — toca para desligar" : "⚪ Teste desligado — toca para ligar";
+      eb.className = "btn peq" + (extraOn ? "" : " sec");
     };
+    $("#extraBtn").onclick = () => { extraOn = !extraOn; pintar(); };
     $("#planoBtnSemana").onclick = () => { modo = "semana"; pintar(); };
     $("#planoBtnMes").onclick = () => { modo = "mes"; pintar(); };
     pintar();
@@ -1170,6 +1205,8 @@ function renderMetas() {
         if (!S.settings.diasPorMes) S.settings.diasPorMes = {};
         if (doMes === geral) delete S.settings.diasPorMes[mesAtual]; else S.settings.diasPorMes[mesAtual] = doMes;
       }
+      S.settings.testeExtraFolga = extraOn;
+      S.settings.folgasPorSemana = Math.min(6, Math.max(0, parseInt($("#mFolgasSemana").value) || 0));
       guardar(); fecharModal(); toast("Meta guardada ✓"); render();
     };
   };
@@ -1414,7 +1451,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 21;
+const BUILD_APP = 22;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
