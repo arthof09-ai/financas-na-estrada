@@ -307,6 +307,19 @@ function vencimentoCompromisso(c, hoje) {
   }
   return { ...v, parcela: Math.min(total, parcDe(v.ciclo)), total, quitado: false, futura: false };
 }
+/* Total das contas fixas de dívida por mês (pedido do Mestre, 30/11/2026):
+   "atual" = as que já correm; as que ainda vão começar entram à parte, com nomes. */
+function totaisFixas(lista, hoje) {
+  let atual = 0, somaFuturas = 0; const futuras = [];
+  for (const c of lista) {
+    if (c.tipo === "receita") continue;
+    const v = vencimentoCompromisso(c, hoje);
+    if (v.quitado) continue;
+    if (v.futura) { futuras.push(c.nome); somaFuturas += c.valor; }
+    else atual += c.valor;
+  }
+  return { atual: r2(atual), futuras, comFuturas: r2(atual + somaFuturas) };
+}
 /* Recordes ao vivo a partir dos totais diários por fonte.
    linhas: [{data, fonte, total}] só de ganhos CONFIRMADOS.
    boloExtra: [{data, total}] vendas de bolo a aguardar Pix — contam SÓ para o recorde do bolo.
@@ -672,7 +685,7 @@ function renderHoje() {
     <div class="linha"><span>Entrou</span><span class="valor-pos">${fmt(soma.entrou)}</span></div>
     <div class="linha"><span>Saiu</span><span class="valor-neg">${fmt(soma.saiu)}</span></div>
     <h2 style="margin-top:12px">De onde veio</h2>
-    ${ORDEM_FONTES.map(f => porFonte[f] ? `<div class="linha"><span>${FONTES[f].icone} ${FONTES[f].nome}</span><span class="valor-pos">${fmt(porFonte[f])}</span></div>` : "").join("") || '<div class="vazio">Nada lançado neste dia ainda. Toque no + para começar.</div>'}
+    ${fontesVisiveis().map(f => porFonte[f] ? `<div class="linha"><span>${FONTES[f].icone} ${FONTES[f].nome}</span><span class="valor-pos">${fmt(porFonte[f])}</span></div>` : "").join("") || '<div class="vazio">Nada lançado neste dia ainda. Toque no + para começar.</div>'}
     ${boloAguard.filter(v => v.data === dia).length ? `<div class="pequeno" style="margin-top:8px">🍰 Vendas de ${nomeProduto()} a aguardar o Pix: <b>${fmt(boloAguard.filter(v => v.data === dia).reduce((a, v) => a + v.valor, 0))}</b> (entra na diária quando o Pix cair)</div>` : ""}
   </div>
   ${metaCard ? `<div class="grupo">
@@ -768,7 +781,7 @@ function renderLancamentos() {
         <span><b>${tx.tipo === "DEBIT" ? "−" : "+"} ${fmt(Math.abs(Number(tx.valor) || 0))}</b><br>
         <span class="pequeno">${esc(tx.banco)} · ${dataCurta(tx.data)}<br>${esc(tx.descricao || "")}</span></span>
         <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center">
-          <select data-fonte-tx="${tx.id}">${FONTES_CONFIRMAR.map(f => `<option value="${f}"${f === fontePadraoTx(tx) ? " selected" : ""}>${FONTES[f].icone} ${FONTES[f].nome}</option>`).join("")}</select>
+          <select data-fonte-tx="${tx.id}">${FONTES_CONFIRMAR.filter(f => f !== "hforte" || souDono()).map(f => `<option value="${f}"${f === fontePadraoTx(tx) ? " selected" : ""}>${FONTES[f].icone} ${FONTES[f].nome}</option>`).join("")}</select>
           <button class="btn peq" data-conf-tx="${tx.id}">Confirmar</button>
           <button class="btn peq sec" data-ign-tx="${tx.id}">Ignorar</button>
         </span>
@@ -825,7 +838,7 @@ function classificarPix(id) {
   abrirModal(`<h3>💠 Classificar Pix de ${fmt(p.restante)}</h3>
     <p class="pequeno">${rotuloDia(p.data)} · ${esc(p.hora || "")}${p.nota ? " · " + esc(p.nota) : ""}<br>De onde veio este dinheiro?</p>
     <div class="grade-fontes">
-      ${ORDEM_FONTES.map(f => `<button class="fonte-btn" data-f="${f}">${FONTES[f].icone} ${FONTES[f].nome}</button>`).join("")}
+      ${fontesVisiveis().map(f => `<button class="fonte-btn" data-f="${f}">${FONTES[f].icone} ${FONTES[f].nome}</button>`).join("")}
       <button class="fonte-btn" data-f="gasto">🧾 Foi um gasto<small>dinheiro que saiu</small></button>
     </div>
     <div class="modal-botoes"><button class="btn sec" id="mCanc">Voltar</button></div>`);
@@ -840,7 +853,7 @@ function classificarPix(id) {
 }
 function dividirPix(id) {
   const p = S.pix.find(x => x.id === id); if (!p) return;
-  const linhas = ORDEM_FONTES.map(f => `
+  const linhas = fontesVisiveis().map(f => `
     <div class="campo"><label>${FONTES[f].icone} ${FONTES[f].nome} (R$)</label>
     <input type="number" inputmode="decimal" min="0" step="0.01" data-parte="${f}" placeholder="0,00"></div>`).join("");
   abrirModal(`<h3>💠 Dividir Pix de ${fmt(p.restante)}</h3>
@@ -873,8 +886,8 @@ function editarLancamento(id) {
   abrirModal(`<h3>${f.icone} ${esc(f.nome)}</h3>
     <div class="campo"><label>Valor (R$)</label><input id="eValor" type="number" inputmode="decimal" min="0" step="0.01" value="${l.valor}"></div>
     <div class="campo"><label>Data</label><input id="eData" type="date" value="${l.data}"></div>
-    ${l.fonte !== "gasto" && l.fonte !== "ajuste" && ORDEM_FONTES.includes(l.fonte) ? `<div class="campo"><label>Fonte</label><select id="eFonte">${ORDEM_FONTES.map(x => `<option value="${x}" ${x === l.fonte ? "selected" : ""}>${FONTES[x].icone} ${FONTES[x].nome}</option>`).join("")}</select></div>` : ""}
-    ${l.fonte === "ajuste" ? `<div class="campo"><label>Tirar de onde?</label><select id="eDeFonte"><option value="">Não importa a fonte</option>${ORDEM_FONTES.map(x => `<option value="${x}" ${x === l.deFonte ? "selected" : ""}>${FONTES[x].icone} ${FONTES[x].nome}</option>`).join("")}</select></div>` : ""}
+    ${l.fonte !== "gasto" && l.fonte !== "ajuste" && ORDEM_FONTES.includes(l.fonte) ? `<div class="campo"><label>Fonte</label><select id="eFonte">${fontesVisiveis().map(x => `<option value="${x}" ${x === l.fonte ? "selected" : ""}>${FONTES[x].icone} ${FONTES[x].nome}</option>`).join("")}</select></div>` : ""}
+    ${l.fonte === "ajuste" ? `<div class="campo"><label>Tirar de onde?</label><select id="eDeFonte"><option value="">Não importa a fonte</option>${fontesVisiveis().map(x => `<option value="${x}" ${x === l.deFonte ? "selected" : ""}>${FONTES[x].icone} ${FONTES[x].nome}</option>`).join("")}</select></div>` : ""}
     <div class="campo"><label>Nota</label><input id="eNota" type="text" maxlength="200" value="${esc(l.nota || "")}"></div>
     <div class="modal-botoes"><button class="btn perigo" id="eApagar">Apagar</button><button class="btn sec" id="eCanc">Voltar</button><button class="btn" id="eSalvar">Salvar</button></div>`);
   $("#eCanc").onclick = fecharModal;
@@ -904,6 +917,7 @@ function textoVencimento(v) {
 }
 function renderContas() {
   const hoje = hojeISO();
+  const tFixas = totaisFixas(S.compromissos, hoje);
   const totContas = r2(S.contas.reduce((a, c) => a + (+c.saldo || 0), 0));
   const totInv = r2(S.investimentos.reduce((a, c) => a + (+c.valor || 0), 0));
   $("#tela-contas").innerHTML = `
@@ -941,6 +955,7 @@ function renderContas() {
   </div>
   <div class="grupo">
     <h2>📌 Contas fixas do mês <span class="acao"><button class="btn peq" id="addComp">+ Conta fixa</button></span></h2>
+    ${S.compromissos.length ? `<div class="linha"><span>💸 <b>Total das suas contas fixas</b></span><b>${fmt(tFixas.atual)} por mês</b></div>${tFixas.futuras.length ? `<div class="pequeno">Com as que ainda vão começar (${tFixas.futuras.map(esc).join(", ")}): <b>${fmt(tFixas.comFuturas)} por mês</b>.</div>` : ""}` : ""}
     ${S.compromissos.length ? S.compromissos.map(c => {
       const v = vencimentoCompromisso(c, hoje);
       const alerta = !v.pago && (v.estado === "perto" || v.estado === "hoje" || v.estado === "atrasado");
@@ -1052,7 +1067,7 @@ function formComp(id) {
 /* ================= tela METAS ================= */
 function blocoRecorde(titulo, R) {
   if (!R) return "";
-  const fontesRec = [["uber99", "🚗 Diária Uber/99"], ["bolo", `🍰 Diária de ${nomeProduto()}`], ["hforte", "🏢 Diária empresa"], ["pirulito", "🍭 Diária pirulito"], ["outros", "📦 Diária outros"]];
+  const fontesRec = [["uber99", "🚗 Diária Uber/99"], ["bolo", `🍰 Diária de ${nomeProduto()}`], ["hforte", "🏢 Diária empresa"], ["pirulito", "🍭 Diária pirulito"], ["outros", "📦 Diária outros"]].filter(([f]) => f !== "hforte" || souDono());
   let h = `<h2 style="margin-top:14px">${titulo}</h2>`;
   for (const [f, nome] of fontesRec) {
     const r = R.porFonte[f]; if (!r) continue;
@@ -1249,7 +1264,7 @@ function folhaFontes() {
   abrirFolha(`<h3>O que você quer lançar?</h3>
     <div class="grade-fontes">
       <button class="fonte-btn" data-f="uber99">🚗 Uber/99<small>corridas dos apps</small></button>
-      <button class="fonte-btn" data-f="hforte">🏢 Empresa<small>H. Forte</small></button>
+      ${souDono() ? `<button class="fonte-btn" data-f="hforte">🏢 Empresa<small>H. Forte</small></button>` : ""}
       <button class="fonte-btn" data-f="pirulito">🍭 Pirulito<small>corrida particular</small></button>
       ${S.settings.produtoAtivo ? `<button class="fonte-btn" data-f="bolo">🍰 Vendi um ${nomeProduto()}<small>o seu produto</small></button>` : ""}
       <button class="fonte-btn" data-f="pix">💠 Pix recebido<small>para classificar depois</small></button>
@@ -1290,7 +1305,7 @@ function folhaValor(fonte) {
     </div>
     <div class="campo"><label>Ou escreva o valor (R$)</label><input id="vCustom" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
     ${ehGasto ? "" : `<div class="campo"><label>Como recebeu</label><div class="seg" id="vForma"><button type="button" data-forma="dinheiro" class="sel">💵 Dinheiro</button><button type="button" data-forma="pix">💠 Pix</button></div></div>`}
-    ${fonte === "ajuste" ? `<div class="campo"><label>Tirar de onde?</label><select id="vDeFonte"><option value="">Não importa a fonte (baixa só o total do dia)</option>${ORDEM_FONTES.map(x => `<option value="${x}">${FONTES[x].icone} ${FONTES[x].nome}</option>`).join("")}</select><div class="pequeno">Escolhendo a fonte, a baixa aparece também no "De onde veio" e nos recordes dela.</div></div>` : ""}
+    ${fonte === "ajuste" ? `<div class="campo"><label>Tirar de onde?</label><select id="vDeFonte"><option value="">Não importa a fonte (baixa só o total do dia)</option>${fontesVisiveis().map(x => `<option value="${x}">${FONTES[x].icone} ${FONTES[x].nome}</option>`).join("")}</select><div class="pequeno">Escolhendo a fonte, a baixa aparece também no "De onde veio" e nos recordes dela.</div></div>` : ""}
     <div class="campo"><label>Dia</label><input id="vData" type="date" value="${hojeISO()}"></div>
     <div class="campo"><label>Nota (opcional)</label><input id="vNota" type="text" maxlength="200" placeholder=""></div>
     <div class="modal-botoes"><button class="btn sec" id="fVolta">Voltar</button><button class="btn" id="fConf">Confirmar</button></div>`);
@@ -1387,6 +1402,10 @@ const SUPABASE_URL = "https://jlnsyyvrnnqwafrsyyob.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpsbnN5eXZybm5xd2FmcnN5eW9iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NTY5MDgsImV4cCI6MjExMTQzMjkwOH0.iLWXntD9Xx1J_TzUTwTwMvDhcbSITvYT9MguGafhdoE";
 const VAPID_PUBLIC_KEY = "BKymQOjdxhvIIQwuHTa9zMJMMQ2d7clF7ZIl-9otTxnAriTFI4w1L-NXj2gx7i9jPyMddF2SrftrUt1bqw5u4rE";
 const DONO_EMAIL = "arth.of.09@gmail.com";
+const souDono = () => !!(sessao && sessao.user && sessao.user.email === DONO_EMAIL);
+/* A fonte Empresa (H. Forte) é só do dono (palavra dele, 30/11/2026: "a empresa
+   é só para mim") — os outros utilizadores não a veem em lado nenhum. */
+const fontesVisiveis = () => souDono() ? ORDEM_FONTES : ORDEM_FONTES.filter(f => f !== "hforte");
 const FASE2 = SUPABASE_URL.length > 0;
 let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyncOk = null;
 
@@ -1396,7 +1415,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 17;
+const BUILD_APP = 18;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
@@ -1463,7 +1482,7 @@ async function sincronizarEntrada() {
 let bancoPendentes = [];
 const FONTES_CONFIRMAR = ["uber99", "hforte", "pirulito", "bolo", "outros", "gasto"];
 function fontePadraoTx(tx) {
-  if (FONTES_CONFIRMAR.includes(tx.fonte_sugerida)) return tx.fonte_sugerida;
+  if (FONTES_CONFIRMAR.includes(tx.fonte_sugerida)) return (!souDono() && tx.fonte_sugerida === "hforte") ? "outros" : tx.fonte_sugerida;
   return tx.tipo === "DEBIT" ? "gasto" : "outros";
 }
 async function carregarBancoPendentes() {
