@@ -165,7 +165,7 @@ const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const fmt = v => BRL.format(Number.isFinite(+v) ? +v : 0);
 const fmtKm = v => v == null ? "—" : (Math.round(v * 100) / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const r2 = v => Math.round(v * 100) / 100;
+const r2 = v => { const x = Math.round(v * 100) / 100; return x === 0 ? 0 : x; }; /* x===0 apaga o "-0,00" (visto pelo Mestre, 30/11/2026) */
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 function pad(n) { return String(n).padStart(2, "0"); }
@@ -1415,7 +1415,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 18;
+const BUILD_APP = 19;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
