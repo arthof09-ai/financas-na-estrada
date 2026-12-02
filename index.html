@@ -717,13 +717,16 @@ function renderHoje() {
   const lancs = lancDia(dia).slice().sort((a, b) => (b.hora || "").localeCompare(a.hora || ""));
   /* Caixinha objetiva da meta (v24, pedido do Mestre em 02/12/2026): em vez
      do paragrafo de texto corrido, caixinhas (Diaria, Semana, Mes e, com o
-     teste ligado, Extra de folga). Tocar numa caixinha explica o que e. */
+     teste ligado, Extra de folga). Tocar numa caixinha explica o que e.
+     v25: na caixinha Diaria o numero grande e o que falta buscar HOJE
+     (faltaRitmo), nao a diaria do plano — pedido do Mestre em 02/12/2026
+     ("mostrar quanto eu preciso fazer"). */
   const efHoje = extraFolgaDaSemana(segundaDe(hoje));
   let metaGradeHtml = "";
   if (metaCard && metaCard.faltaMes > 0) {
     const cel = (rot, val, sub, exp) => `<button type="button" class="meta-cel" data-exp="${exp}"><div class="rot">${rot}</div><div class="val">${val}</div><div class="sub">${sub}</div></button>`;
     const cels = [
-      cel("🎯 Diária", fmt(metaCard.diaria), metaCard.faltaRitmo > 0 ? `hoje: buscar ${fmt(metaCard.faltaRitmo)} para voltar ao ritmo` : "hoje: você está no ritmo ✔", "diaria"),
+      cel("🎯 Diária", fmt(metaCard.faltaRitmo > 0 ? metaCard.faltaRitmo : metaCard.diaria), metaCard.faltaRitmo > 0 ? `para voltar ao ritmo hoje · diária do plano: ${fmt(metaCard.diaria)}` : "hoje: você está no ritmo ✔", "diaria"),
       cel("🗓️ Semana", semCard && semCard.falta > 0 ? fmt(semCard.falta) : "✔ batida", semCard && semCard.falta > 0 ? `${fmt(semCard.porDia)} por dia — a semana acaba ${semCard.dias === 1 ? "hoje" : `em ${semCard.dias} dias`}` : "meta da semana já fechada", "semana"),
       cel("📅 Mês", fmt(metaCard.faltaMes), `${fmt(metaCard.espalhadoMes)} por dia até ao fim do mês`, "mes")
     ];
@@ -782,7 +785,7 @@ function renderHoje() {
   });
   /* Toque numa caixinha da meta explica o que ela quer dizer (v24). */
   const EXPLICA_META = {
-    diaria: ["🎯 Diária", "É a sua meta do mês dividida pelos seus dias de trabalho do mês: quanto você precisa fazer, em média, em cada dia que trabalhar. O valor pequeno embaixo diz quanto buscar HOJE para voltar ao ritmo, se estiver atrasado."],
+    diaria: ["🎯 Diária", "O número grande é quanto você precisa fazer HOJE. A diária do seu plano é a meta do mês dividida pelos seus dias de trabalho do mês. Se um dia você faz menos, o que faltou entra na conta de hoje; se faz mais, hoje pede menos. Quando está tudo em dia, a caixinha mostra a diária do plano e diz que você está no ritmo."],
     semana: ["🗓️ Semana", "É quanto falta para fechar a meta da semana. Embaixo, quanto isso dá por dia até domingo. O ⭐ Extra de folga não conta aqui — ele fica de fora de propósito."],
     mes: ["📅 Mês", "É quanto falta para fechar a meta do mês. Embaixo, quanto isso dá por dia de calendário até ao fim do mês, contando hoje."],
     extra: ["⭐ Extra de folga", "É o que você ganhou nos dias extra desta semana: dias de folga que você trabalhou (folga fixa) ou dias além do plano (folga por número). É a sua hora extra: esse dinheiro NÃO conta na meta da semana. A conta fecha no domingo — durante a semana, o valor ainda pode mudar."]
@@ -1499,7 +1502,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 24;
+const BUILD_APP = 25;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
