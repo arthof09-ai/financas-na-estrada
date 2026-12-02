@@ -1308,6 +1308,7 @@ function renderPerfil() {
   <div class="grupo">
     <h2>🔔 Notificações</h2>
     <p class="pequeno">Aviso no celular quando um cartão ou compromisso estiver a 0–5 dias do vencimento.</p>
+    <p class="pequeno" id="pushEstado">A verificar o estado neste aparelho…</p>
     <button class="btn" id="pAtivarPush">Ativar notificações</button>
   </div>` : ""}
   <div class="grupo">
@@ -1333,6 +1334,7 @@ function renderPerfil() {
   };
   if ($("#pSair")) $("#pSair").onclick = () => confirmar("Sair da conta?", "Você volta a entrar com o Google quando quiser. Os dados ficam guardados na sua conta.", "Sair", sairDaConta);
   if ($("#pAtivarPush")) $("#pAtivarPush").onclick = ativarPush;
+  atualizarCardPush();
   $("#pSalvarPluggy").onclick = () => {
     S.settings.pluggyId = $("#pPluggyId").value.trim();
     S.settings.pluggySecret = $("#pPluggySecret").value.trim();
@@ -1502,7 +1504,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 25;
+const BUILD_APP = 26;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
@@ -1649,15 +1651,82 @@ async function ativarPush() {
   if (!sb || !sessao) { toast("Entre com o Google primeiro."); return; }
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) { toast("Este navegador não suporta notificações."); return; }
   const perm = await Notification.requestPermission();
-  if (perm !== "granted") { toast("As notificações ficaram desligadas (permissão negada)."); return; }
+  if (perm !== "granted") { toast("As notificações ficaram desligadas (permissão negada)."); atualizarCardPush(); return; }
+  let passo = "preparar o serviço de avisos";
   try {
     const reg = await navigator.serviceWorker.ready;
+    passo = "criar a inscrição neste aparelho";
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ParaUint8(VAPID_PUBLIC_KEY) });
     const j = sub.toJSON();
+    passo = "guardar a inscrição na sua conta";
     const { error } = await sb.from("inscricoes_push").upsert({ user_id: sessao.user.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: "endpoint" });
     if (error) throw error;
     toast("Notificações ativadas ✓");
-  } catch (e) { toast("Não consegui ativar agora. Tente de novo."); }
+  } catch (e) {
+    avisoSimples("Não consegui ativar", `Falhou no passo: ${passo}. Se me mandar uma foto deste aviso, eu vejo o motivo. (Detalhe: ${(e && e.message) || e})`);
+  }
+  atualizarCardPush();
+}
+/* Estado real das notificações NESTE aparelho (v26, queixa do Mestre em
+   02/12/2026: o botão dizia "Ativar" para sempre, mesmo com a permissão dada,
+   e a inscrição nunca tinha sido guardada — nenhum aviso chegava). */
+async function estadoPush() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return { perm: "sem-suporte", sub: null };
+  let sub = null;
+  try { const reg = await navigator.serviceWorker.ready; sub = await reg.pushManager.getSubscription(); } catch (e) {}
+  return { perm: Notification.permission, sub };
+}
+async function atualizarCardPush() {
+  const est = $("#pushEstado"), btn = $("#pAtivarPush");
+  if (!est || !btn) return;
+  const { perm, sub } = await estadoPush();
+  if (perm === "granted" && sub) {
+    est.innerHTML = "✔ <b>Ativadas neste aparelho.</b> Os avisos de vencimento chegam aqui, todo dia às 8h.";
+    btn.textContent = "Desativar notificações";
+    btn.onclick = desativarPush;
+  } else if (perm === "granted") {
+    est.innerHTML = "⚠️ Você já deu permissão, mas a ativação <b>não terminou</b> neste aparelho. Toque no botão para concluir.";
+    btn.textContent = "Concluir ativação";
+    btn.onclick = ativarPush;
+  } else if (perm === "denied") {
+    est.innerHTML = "🚫 As notificações estão <b>bloqueadas</b> nas definições do navegador para este site. Para liberar: toque no ícone ao lado do endereço → Permissões → Notificações → Permitir. Depois volte aqui.";
+    btn.textContent = "Ativar notificações";
+    btn.onclick = ativarPush;
+  } else if (perm === "sem-suporte") {
+    est.innerHTML = "Este navegador não suporta notificações.";
+    btn.textContent = "Ativar notificações";
+    btn.onclick = ativarPush;
+  } else {
+    est.innerHTML = "Toque no botão e depois em <b>Permitir</b> para receber os avisos neste aparelho.";
+    btn.textContent = "Ativar notificações";
+    btn.onclick = ativarPush;
+  }
+}
+async function desativarPush() {
+  try {
+    const { sub } = await estadoPush();
+    if (sub) {
+      const ep = sub.endpoint;
+      await sub.unsubscribe();
+      if (sb && sessao) await sb.from("inscricoes_push").delete().eq("endpoint", ep);
+    }
+    toast("Notificações desativadas neste aparelho.");
+  } catch (e) { toast("Não consegui desativar agora. Tente de novo."); }
+  atualizarCardPush();
+}
+async function garantirPush() {
+  /* Auto-reparação na entrada: permissão já dada mas sem inscrição guardada
+     => conclui a ativação sozinho, sem o utilizador tocar em nada. */
+  try {
+    if (!sb || !sessao) return;
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
+    if (Notification.permission !== "granted") return;
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ParaUint8(VAPID_PUBLIC_KEY) });
+    const j = sub.toJSON();
+    await sb.from("inscricoes_push").upsert({ user_id: sessao.user.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: "endpoint" });
+  } catch (e) { /* silencioso: o cartão no Perfil mostra o estado real */ }
 }
 /* ---------- aba do desenvolvedor (só aparece para o dono) ---------- */
 async function renderDev() {
@@ -1704,6 +1773,7 @@ async function iniciar() {
   const veioDoLink = await aplicarLinkSetup();
   if (!veioDoLink) carregar();
   if (sb && sessao) { await sincronizarEntrada(); await carregarBancoPendentes(); }
+  if (sb && sessao) garantirPush();
   SECOES_ATIVAS = (sessao && sessao.user && sessao.user.email === DONO_EMAIL)
     ? SECOES.concat([{ id: "dev", titulo: "🛠️ Desenvolvedor" }])
     : SECOES;
