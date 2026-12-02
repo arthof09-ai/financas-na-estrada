@@ -54,6 +54,11 @@ section.tela.ativa{display:block}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .chip{background:var(--fundo);border:1px solid var(--linha);border-radius:999px;padding:5px 10px;font-size:13px}
 .chip b{font-weight:700}
+.meta-grade{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 6px}
+.meta-cel{background:var(--fundo);border:1px solid var(--linha);border-radius:12px;padding:10px;text-align:left;color:var(--texto);cursor:pointer;font:inherit;width:100%}
+.meta-cel .rot{font-size:12px;color:var(--suave);text-transform:uppercase;letter-spacing:.4px}
+.meta-cel .val{font-size:19px;font-weight:800;margin:3px 0 2px}
+.meta-cel .sub{font-size:12px;color:var(--suave);line-height:1.35}
 .aviso{border-radius:12px;padding:12px;margin-bottom:10px;font-size:15px}
 .aviso.amarelo{background:var(--amarelo-claro);color:var(--amarelo);border:1px solid #fcd34d}
 .aviso.vermelho{background:var(--vermelho-claro);color:var(--vermelho);border:1px solid #fca5a5}
@@ -473,8 +478,9 @@ function diasTrabalhadosMes(mes, antesDeDia) {
      mais de um, ficam extra os de menor ganho.
    - Folga por COTA (modo "mes"): folgasPorSemana e so um numero; dias
      trabalhados alem do plano (7 - folgas) sao extra, os de menor ganho. */
-function extraFolgaDaSemana(segunda) {
+function extraFolgaDaSemana(segunda, hojeRef) {
   const ligado = !!S.settings.testeExtraFolga;
+  const ref = hojeRef || hojeISO();
   const dias = [];
   for (let i = 0; i < 7; i++) { const d = somaDias(segunda, i); dias.push({ data: d, ganho: r2(somaDia(d).entrou) }); }
   const totalSemana = r2(dias.reduce((t, x) => t + x.ganho, 0));
@@ -485,7 +491,10 @@ function extraFolgaDaSemana(segunda) {
   if (ligado && S.settings.modoPlano === "semana" && marcadas.length) {
     const wd = iso => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).getDay(); };
     const trabMarcados = trabalhados.filter(x => marcadas.includes(wd(x.data)));
-    const descansosFora = dias.filter(x => x.ganho <= 0 && !marcadas.includes(wd(x.data))).length;
+    /* So conta como descanso o dia que JA passou: dia futuro ainda nao e
+       folga tirada (a meio da semana, senao, os dias por trabalhar
+       apagavam o extra antes da semana fechar). */
+    const descansosFora = dias.filter(x => x.data < ref && x.ganho <= 0 && !marcadas.includes(wd(x.data))).length;
     const qtd = Math.max(0, trabMarcados.length - descansosFora);
     extras = [...trabMarcados].sort(porMenor).slice(0, qtd);
   } else if (ligado) {
@@ -706,6 +715,21 @@ function renderHoje() {
   const boloAguard = S.vendasBolo.filter(v => v.estado === "aguardando");
   const pixPend = S.pix.filter(p => p.restante > 0.009);
   const lancs = lancDia(dia).slice().sort((a, b) => (b.hora || "").localeCompare(a.hora || ""));
+  /* Caixinha objetiva da meta (v24, pedido do Mestre em 02/12/2026): em vez
+     do paragrafo de texto corrido, caixinhas (Diaria, Semana, Mes e, com o
+     teste ligado, Extra de folga). Tocar numa caixinha explica o que e. */
+  const efHoje = extraFolgaDaSemana(segundaDe(hoje));
+  let metaGradeHtml = "";
+  if (metaCard && metaCard.faltaMes > 0) {
+    const cel = (rot, val, sub, exp) => `<button type="button" class="meta-cel" data-exp="${exp}"><div class="rot">${rot}</div><div class="val">${val}</div><div class="sub">${sub}</div></button>`;
+    const cels = [
+      cel("🎯 Diária", fmt(metaCard.diaria), metaCard.faltaRitmo > 0 ? `hoje: buscar ${fmt(metaCard.faltaRitmo)} para voltar ao ritmo` : "hoje: você está no ritmo ✔", "diaria"),
+      cel("🗓️ Semana", semCard && semCard.falta > 0 ? fmt(semCard.falta) : "✔ batida", semCard && semCard.falta > 0 ? `${fmt(semCard.porDia)} por dia — a semana acaba ${semCard.dias === 1 ? "hoje" : `em ${semCard.dias} dias`}` : "meta da semana já fechada", "semana"),
+      cel("📅 Mês", fmt(metaCard.faltaMes), `${fmt(metaCard.espalhadoMes)} por dia até ao fim do mês`, "mes")
+    ];
+    if (efHoje.ligado) cels.push(cel("⭐ Extra de folga", fmt(efHoje.totalExtra), efHoje.qtdExtra > 0 ? `em ${efHoje.qtdExtra} dia(s) desta semana` : "nenhum dia extra esta semana", "extra"));
+    metaGradeHtml = `<div class="meta-grade">${cels.join("")}</div><div class="pequeno">Toque numa caixinha para saber o que ela quer dizer.</div>`;
+  }
   $("#tela-hoje").innerHTML = `
   <div class="nav-dia">
     <button id="diaAnt" type="button">‹</button>
@@ -729,12 +753,9 @@ function renderHoje() {
   </div>
   ${metaCard ? `<div class="grupo">
     <h2>🎯 Meta de hoje</h2>
-    <div class="linha"><span>Meta do dia (ritmo do mês)</span><b>${fmt(metaCard.diaria)}</b></div>
     ${metaCard.faltaMes <= 0
       ? `<div class="aviso verde" style="margin:8px 0 0">🎉 Meta do mês batida! O que vier agora é bônus.</div>`
-      : `<p style="margin:8px 0">${metaCard.faltaRitmo > 0 ? `Para <b>voltar ao ritmo hoje</b>: buscar <b>${fmt(metaCard.faltaRitmo)}</b>.` : `✔ Você está <b>no ritmo</b> hoje.`}<br>
-         🗓️ Para fechar a <b>semana</b> na meta: ${semCard && semCard.falta > 0 ? `<b>${fmt(semCard.porDia)}</b> por dia — a semana acaba ${semCard.dias === 1 ? "<b>hoje</b>" : `em <b>${semCard.dias} dias</b> (contando hoje)`}.` : `<b>meta da semana já batida</b> ✔`}<br>
-         📅 Para fechar o <b>mês</b> na meta: <b>${fmt(metaCard.espalhadoMes)}</b> por dia — o mês acaba ${metaCard.diasAteFimDoMes === 1 ? "<b>hoje</b>" : `em <b>${metaCard.diasAteFimDoMes} dias</b> (contando hoje)`}.</p>`}
+      : metaGradeHtml}
     <div class="barra"><i style="width:${Math.min(100, metaCard.ganhoMes / S.settings.metaMes * 100)}%"></i></div>
     <div class="pequeno">Mês: ${fmt(metaCard.ganhoMes)} de ${fmt(S.settings.metaMes)} (${Math.min(100, Math.round(metaCard.ganhoMes / S.settings.metaMes * 100))}%)</div>
   </div>` : `<div class="grupo"><h2>🎯 Meta de hoje</h2><div class="vazio">Você ainda não definiu a meta do mês. Defina em <b>Metas</b> para eu calcular a sua diária.</div></div>`}
@@ -758,6 +779,18 @@ function renderHoje() {
     if (tipo === "cartao") { const c = S.cartoes.find(x => x.id === id); if (c) c.pagoCiclo = proximoVencimento(c.vencDia, hojeISO(), c.pagoCiclo).ciclo; }
     else { const c = S.compromissos.find(x => x.id === id); if (c) c.pagoCiclo = vencimentoCompromisso(c, hojeISO()).ciclo; }
     guardar(); toast("Marcado ✓ Obrigado por avisar!"); render();
+  });
+  /* Toque numa caixinha da meta explica o que ela quer dizer (v24). */
+  const EXPLICA_META = {
+    diaria: ["🎯 Diária", "É a sua meta do mês dividida pelos seus dias de trabalho do mês: quanto você precisa fazer, em média, em cada dia que trabalhar. O valor pequeno embaixo diz quanto buscar HOJE para voltar ao ritmo, se estiver atrasado."],
+    semana: ["🗓️ Semana", "É quanto falta para fechar a meta da semana. Embaixo, quanto isso dá por dia até domingo. O ⭐ Extra de folga não conta aqui — ele fica de fora de propósito."],
+    mes: ["📅 Mês", "É quanto falta para fechar a meta do mês. Embaixo, quanto isso dá por dia de calendário até ao fim do mês, contando hoje."],
+    extra: ["⭐ Extra de folga", "É o que você ganhou nos dias extra desta semana: dias de folga que você trabalhou (folga fixa) ou dias além do plano (folga por número). É a sua hora extra: esse dinheiro NÃO conta na meta da semana. A conta fecha no domingo — durante a semana, o valor ainda pode mudar."]
+  };
+  $$("[data-exp]").forEach(b => b.onclick = () => {
+    const t = EXPLICA_META[b.dataset.exp]; if (!t) return;
+    abrirModal(`<h3>${t[0]}</h3><p>${t[1]}</p><div class="modal-botoes"><button class="btn" id="expOk">Entendi</button></div>`);
+    $("#expOk").onclick = fecharModal;
   });
 }
 function linhaLancamento(l) {
@@ -1466,7 +1499,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 23;
+const BUILD_APP = 24;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
