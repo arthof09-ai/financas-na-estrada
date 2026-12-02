@@ -461,26 +461,41 @@ function diasTrabalhadosMes(mes, antesDeDia) {
   }
   return set.size;
 }
-/* Teste do EXTRA DE FOLGA (v22, desenho do Mestre em 01/12/2026): a folga
-   dele nao tem dia fixo — e uma COTA (folgasPorSemana). A conta fecha pela
-   semana (seg-dom): dias trabalhados alem do plano (7 - folgas) sao EXTRA,
-   escolhidos pelos dias de MENOR ganho (palavra dele), e o ganho deles NAO
-   conta na meta da semana. No dia e no mes tudo continua como sempre.
-   Desligado (testeExtraFolga=false), nada muda. Durante a semana o extra e
-   provisorio: um descanso a mais ate domingo pode desfaze-lo. */
+/* Teste do EXTRA DE FOLGA (v22+v23, desenho do Mestre em 01/12/2026):
+   o ganho dos dias extra NAO conta na meta da semana; no dia e no mes tudo
+   continua como sempre. Desligado (testeExtraFolga=false), nada muda.
+   Durante a semana o extra e provisorio: um descanso a mais ate domingo
+   pode desfaze-lo (a conta fecha no domingo).
+   - Folga FIXA (modoPlano "semana", dias marcados): o extra e o dia de
+     folga marcado que ele trabalhou (caso do padrasto: folga sab/dom/seg,
+     trabalha ter-sex). Se ele descansou num dia de trabalho, a folga
+     mudou para esse dia e cobre um dia de folga trabalhado; sobrando
+     mais de um, ficam extra os de menor ganho.
+   - Folga por COTA (modo "mes"): folgasPorSemana e so um numero; dias
+     trabalhados alem do plano (7 - folgas) sao extra, os de menor ganho. */
 function extraFolgaDaSemana(segunda) {
   const ligado = !!S.settings.testeExtraFolga;
-  const f = parseInt(S.settings.folgasPorSemana);
-  const folgas = Math.min(6, Math.max(0, isNaN(f) ? 2 : f));
   const dias = [];
   for (let i = 0; i < 7; i++) { const d = somaDias(segunda, i); dias.push({ data: d, ganho: r2(somaDia(d).entrou) }); }
   const totalSemana = r2(dias.reduce((t, x) => t + x.ganho, 0));
   const trabalhados = dias.filter(x => x.ganho > 0);
-  const plano = 7 - folgas;
-  const qtdExtra = ligado ? Math.max(0, trabalhados.length - plano) : 0;
-  const extras = [...trabalhados].sort((a, b) => (a.ganho - b.ganho) || (a.data < b.data ? -1 : 1)).slice(0, qtdExtra);
+  const porMenor = (a, b) => (a.ganho - b.ganho) || (a.data < b.data ? -1 : 1);
+  let extras = [];
+  const marcadas = Array.isArray(S.settings.folgasSemana) ? S.settings.folgasSemana : [];
+  if (ligado && S.settings.modoPlano === "semana" && marcadas.length) {
+    const wd = iso => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).getDay(); };
+    const trabMarcados = trabalhados.filter(x => marcadas.includes(wd(x.data)));
+    const descansosFora = dias.filter(x => x.ganho <= 0 && !marcadas.includes(wd(x.data))).length;
+    const qtd = Math.max(0, trabMarcados.length - descansosFora);
+    extras = [...trabMarcados].sort(porMenor).slice(0, qtd);
+  } else if (ligado) {
+    const f = parseInt(S.settings.folgasPorSemana);
+    const folgas = Math.min(6, Math.max(0, isNaN(f) ? 2 : f));
+    const qtd = Math.max(0, trabalhados.length - (7 - folgas));
+    extras = [...trabalhados].sort(porMenor).slice(0, qtd);
+  }
   const totalExtra = r2(extras.reduce((t, x) => t + x.ganho, 0));
-  return { ligado, folgas, plano, qtdExtra, extras, extraDatas: new Set(extras.map(x => x.data)), totalSemana, totalExtra, totalConta: r2(totalSemana - totalExtra) };
+  return { ligado, qtdExtra: extras.length, extras, extraDatas: new Set(extras.map(x => x.data)), totalSemana, totalExtra, totalConta: r2(totalSemana - totalExtra) };
 }
 /* O plano de dias de trabalho de um mês, do jeito que o Mestre escolheu
    (decisão dele, 29/11/2026: as DUAS opções existem e ele escolhe):
@@ -1451,7 +1466,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 22;
+const BUILD_APP = 23;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
