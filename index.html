@@ -1504,7 +1504,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 26;
+const BUILD_APP = 27;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
@@ -1647,6 +1647,22 @@ function urlB64ParaUint8(b64) {
   for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
   return arr;
 }
+function comTimeout(promessa, ms) {
+  return Promise.race([promessa, new Promise((_, rej) => setTimeout(() => rej(new Error("demorou demais")), ms))]);
+}
+async function registoPush(reparar) {
+  /* NUNCA serviceWorker.ready: no aparelho do Mestre ele nunca resolve
+     (o registo antigo ficou preso, sem trabalhador ativo) e TODA a ativação
+     morria aí, em silêncio — era este o defeito desde o início: a permissão
+     era dada, o código ficava à espera para sempre, e nada era guardado. */
+  let reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) { reg = await navigator.serviceWorker.register("sw.js"); return reg; }
+  if (reparar && !reg.active) {
+    await reg.unregister();
+    reg = await navigator.serviceWorker.register("sw.js");
+  }
+  return reg;
+}
 async function ativarPush() {
   if (!sb || !sessao) { toast("Entre com o Google primeiro."); return; }
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) { toast("Este navegador não suporta notificações."); return; }
@@ -1654,9 +1670,9 @@ async function ativarPush() {
   if (perm !== "granted") { toast("As notificações ficaram desligadas (permissão negada)."); atualizarCardPush(); return; }
   let passo = "preparar o serviço de avisos";
   try {
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await registoPush(true);
     passo = "criar a inscrição neste aparelho";
-    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ParaUint8(VAPID_PUBLIC_KEY) });
+    const sub = await comTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ParaUint8(VAPID_PUBLIC_KEY) }), 15000);
     const j = sub.toJSON();
     passo = "guardar a inscrição na sua conta";
     const { error } = await sb.from("inscricoes_push").upsert({ user_id: sessao.user.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: "endpoint" });
@@ -1673,7 +1689,10 @@ async function ativarPush() {
 async function estadoPush() {
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return { perm: "sem-suporte", sub: null };
   let sub = null;
-  try { const reg = await navigator.serviceWorker.ready; sub = await reg.pushManager.getSubscription(); } catch (e) {}
+  try {
+    const reg = await comTimeout(navigator.serviceWorker.getRegistration(), 4000);
+    if (reg) sub = await comTimeout(reg.pushManager.getSubscription(), 4000);
+  } catch (e) {}
   return { perm: Notification.permission, sub };
 }
 async function atualizarCardPush() {
@@ -1721,9 +1740,10 @@ async function garantirPush() {
     if (!sb || !sessao) return;
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
     if (Notification.permission !== "granted") return;
-    const reg = await navigator.serviceWorker.ready;
-    let sub = await reg.pushManager.getSubscription();
-    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ParaUint8(VAPID_PUBLIC_KEY) });
+    const reg = await registoPush(false);
+    if (!reg) return;
+    let sub = await comTimeout(reg.pushManager.getSubscription(), 6000);
+    if (!sub) sub = await comTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ParaUint8(VAPID_PUBLIC_KEY) }), 15000);
     const j = sub.toJSON();
     await sb.from("inscricoes_push").upsert({ user_id: sessao.user.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: "endpoint" });
   } catch (e) { /* silencioso: o cartão no Perfil mostra o estado real */ }
