@@ -1,6 +1,6 @@
 /* Finanças na Estrada — service worker (offline + instalável + notificações) */
-const CACHE = "financas-na-estrada-v19";
-const ARQUIVOS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
+const CACHE = "financas-na-estrada-v20";
+const ARQUIVOS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./badge-96.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
@@ -19,7 +19,7 @@ self.addEventListener("push", e => {
   e.waitUntil(self.registration.showNotification(titulo, {
     body: d.texto || "",
     icon: "icon-192.png",
-    badge: "icon-192.png",
+    badge: "badge-96.png",
     data: { url: d.url || "./" }
   }));
 });
