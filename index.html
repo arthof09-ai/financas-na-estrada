@@ -422,7 +422,8 @@ function estadoVazio() {
     historico: [],     // {mes:'YYYY-MM', total, km, dias}
     anoExtra: [],      // [{ano:'YYYY', total, km, dias, rotulo}] blocos de ano importados sem separação por mês (v35)
     anos: {},          // {'2025': {total, km, dias}}
-    recordesBase: []   // {escopo:'geral'|'2025'..., tipo, valor, rotulo}
+    recordesBase: [],   // {escopo:'geral'|'2025'..., tipo, valor, rotulo}
+    apagados: []       // ids apagados neste ou noutro aparelho (v36): a fusão nunca os traz de volta
   };
 }
 let S = estadoVazio();
@@ -862,7 +863,7 @@ function aplicarPartePix(p, fonte, valor, nota) {
   valor = r2(valor);
   S.lancamentos.push({ id: uid(), data: p.data, hora: p.hora, fonte, valor, nota: nota || "", estado: "confirmado", pixId: p.id });
   p.restante = r2(p.restante - valor);
-  if (p.restante <= 0.009) { p.restante = 0; S.pix = S.pix.filter(x => x.id !== p.id); }
+  if (p.restante <= 0.009) { p.restante = 0; registarApagado(p.id); S.pix = S.pix.filter(x => x.id !== p.id); }
 }
 /* ================= tela LANÇAMENTOS ================= */
 function renderLancamentos() {
@@ -946,7 +947,7 @@ function classificarPix(id) {
     const f = b.dataset.f;
     if (f === "gasto") S.lancamentos.push({ id: uid(), data: p.data, hora: p.hora, fonte: "gasto", valor: p.restante, nota: p.nota || "Pix", estado: "confirmado", pixId: p.id });
     else aplicarPartePix(p, f, p.restante, p.nota || "");
-    S.pix = S.pix.filter(x => x.id !== p.id || x.restante > 0.009);
+    if (p.restante <= 0.009) registarApagado(p.id); S.pix = S.pix.filter(x => x.id !== p.id || x.restante > 0.009);
     guardar(); fecharModal(); toast("Pix classificado ✓"); render();
   });
 }
@@ -999,7 +1000,7 @@ function editarLancamento(id) {
     guardar(); fecharModal(); toast("Lançamento atualizado ✓"); render();
   };
   $("#eApagar").onclick = () => confirmar("Apagar lançamento?", `${f.nome} de ${fmt(l.valor)} (${rotuloDia(l.data)}) será apagado.`, "Apagar", () => {
-    S.lancamentos = S.lancamentos.filter(x => x.id !== id); guardar(); toast("Apagado"); render();
+    registarApagado(id); S.lancamentos = S.lancamentos.filter(x => x.id !== id); guardar(); toast("Apagado"); render();
   });
 }
 
@@ -1103,7 +1104,7 @@ function formConta(id) {
     else S.contas.push({ id: uid(), nome, saldo: r2(saldo), atualizadoEm: hojeISO() });
     guardar(); fecharModal(); render();
   };
-  if (id) $("#fApagar").onclick = () => confirmar("Apagar conta?", `A conta "${c.nome}" será apagada (o dinheiro lançado no dia a dia não muda).`, "Apagar", () => { S.contas = S.contas.filter(x => x.id !== id); guardar(); render(); });
+  if (id) $("#fApagar").onclick = () => confirmar("Apagar conta?", `A conta "${c.nome}" será apagada (o dinheiro lançado no dia a dia não muda).`, "Apagar", () => { registarApagado(id); S.contas = S.contas.filter(x => x.id !== id); guardar(); render(); });
 }
 function formCartao(id) {
   const c = id ? S.cartoes.find(x => x.id === id) : { nome: "", final: "", vencDia: 10, fatura: 0 };
@@ -1120,7 +1121,7 @@ function formCartao(id) {
     if (id) Object.assign(c, dados); else S.cartoes.push(Object.assign({ id: uid(), pagoCiclo: null }, dados));
     guardar(); fecharModal(); render();
   };
-  if (id) $("#fApagar").onclick = () => confirmar("Apagar cartão?", `O cartão "${c.nome}" será apagado.`, "Apagar", () => { S.cartoes = S.cartoes.filter(x => x.id !== id); guardar(); render(); });
+  if (id) $("#fApagar").onclick = () => confirmar("Apagar cartão?", `O cartão "${c.nome}" será apagado.`, "Apagar", () => { registarApagado(id); S.cartoes = S.cartoes.filter(x => x.id !== id); guardar(); render(); });
 }
 function formInv(id) {
   const c = id ? S.investimentos.find(x => x.id === id) : { nome: "", valor: 0 };
@@ -1136,7 +1137,7 @@ function formInv(id) {
     else S.investimentos.push({ id: uid(), nome, valor, atualizadoEm: hojeISO() });
     guardar(); fecharModal(); render();
   };
-  if (id) $("#fApagar").onclick = () => confirmar("Apagar investimento?", `"${c.nome}" será apagado.`, "Apagar", () => { S.investimentos = S.investimentos.filter(x => x.id !== id); guardar(); render(); });
+  if (id) $("#fApagar").onclick = () => confirmar("Apagar investimento?", `"${c.nome}" será apagado.`, "Apagar", () => { registarApagado(id); S.investimentos = S.investimentos.filter(x => x.id !== id); guardar(); render(); });
 }
 function formComp(id) {
   const c = id ? S.compromissos.find(x => x.id === id) : { nome: "", valor: 0, vencDia: 20, tipo: "despesa" };
@@ -1160,7 +1161,7 @@ function formComp(id) {
     if (id) Object.assign(c, dados); else S.compromissos.push(Object.assign({ id: uid(), pagoCiclo: null }, dados));
     guardar(); fecharModal(); render();
   };
-  if (id) $("#fApagar").onclick = () => confirmar("Apagar conta fixa?", `"${c.nome}" será apagada.`, "Apagar", () => { S.compromissos = S.compromissos.filter(x => x.id !== id); guardar(); render(); });
+  if (id) $("#fApagar").onclick = () => confirmar("Apagar conta fixa?", `"${c.nome}" será apagada.`, "Apagar", () => { registarApagado(id); S.compromissos = S.compromissos.filter(x => x.id !== id); guardar(); render(); });
 }
 
 /* ================= CALENDÁRIO e totais (v34, pedido do Mestre 04/12/2026) =================
@@ -1677,7 +1678,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 35;
+const BUILD_APP = 36;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
@@ -1708,11 +1709,62 @@ function agendarUploadNuvem() {
 async function subirNuvem() {
   if (!sb || !sessao) return;
   try {
+    // Antes de enviar, volta a ler a nuvem e FUNDE (v36): um aparelho com
+    // uma cópia velha nunca apaga o que a nuvem já tem de mais novo.
+    try {
+      const { data, error } = await sb.from("estados").select("estado").eq("user_id", sessao.user.id).maybeSingle();
+      if (!error && data && data.estado) {
+        S = fundirEstados(S, data.estado);
+        try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) {}
+      }
+    } catch (e) { /* sem rede: envia o que tem; a fusão acontece na próxima */ }
     await sb.from("estados").upsert({ user_id: sessao.user.id, estado: S, atualizado_em: new Date().toISOString() }, { onConflict: "user_id" });
   } catch (e) { /* sem rede agora: fica no aparelho e tenta no próximo guardar */ }
 }
 function mostrarAvisoNuvem() { const a = $("#avisoNuvem"); if (a) a.hidden = false; }
 function esconderAvisoNuvem() { const a = $("#avisoNuvem"); if (a) a.hidden = true; }
+/* ===== fusão de estados (v36) =====
+   O problema que isto resolve: um aparelho com uma cópia velha nunca mais
+   pode estragar a conta. Antes, a entrada substituía tudo pela nuvem e o
+   envio substituía a nuvem por tudo o que o aparelho tinha — uma cópia
+   velha aberta na hora errada apagava lançamentos novos e trazia de volta
+   o que já tinha sido apagado. A partir da v36, entrar e enviar FUNDEM:
+   as listas juntam-se por id (a nuvem vence quando o mesmo id difere), os
+   mapas juntam-se por chave, e os ids em "apagados" nunca ressuscitam. */
+function registarApagado(id) {
+  if (!id) return;
+  if (!Array.isArray(S.apagados)) S.apagados = [];
+  if (!S.apagados.includes(id)) { S.apagados.push(id); if (S.apagados.length > 800) S.apagados = S.apagados.slice(-800); }
+}
+function fundirListas(local, nuvem, apagados) {
+  const mapa = new Map();
+  for (const it of (local || [])) if (it && it.id && !apagados.has(it.id)) mapa.set(it.id, it);
+  for (const it of (nuvem || [])) if (it && it.id && !apagados.has(it.id)) mapa.set(it.id, it);
+  return [...mapa.values()];
+}
+function fundirPorChave(local, nuvem, fnChave) {
+  const mapa = new Map();
+  for (const it of (local || [])) { const k = it && fnChave(it); if (k != null) mapa.set(k, it); }
+  for (const it of (nuvem || [])) { const k = it && fnChave(it); if (k != null) mapa.set(k, it); }
+  return [...mapa.values()];
+}
+function fundirEstados(local, nuvem) {
+  const base = estadoVazio();
+  const L = local || {}, N = nuvem || {};
+  const apag = new Set([...(L.apagados || []), ...(N.apagados || [])]);
+  const out = base;
+  out.settings = Object.assign({}, base.settings, L.settings || {}, N.settings || {});
+  for (const campo of ["lancamentos", "pix", "vendasBolo", "contas", "cartoes", "compromissos", "investimentos"])
+    out[campo] = fundirListas(L[campo], N[campo], apag);
+  out.historico = fundirPorChave(L.historico, N.historico, x => x.mes);
+  out.anoExtra = fundirPorChave(L.anoExtra, N.anoExtra, x => x.ano);
+  out.recordesBase = fundirPorChave(L.recordesBase, N.recordesBase, x => (x.escopo || "") + "|" + (x.tipo || ""));
+  out.dias = Object.assign({}, L.dias || {}, N.dias || {});
+  out.horasMes = Object.assign({}, L.horasMes || {}, N.horasMes || {});
+  out.kmMes = Object.assign({}, L.kmMes || {}, N.kmMes || {});
+  out.apagados = [...apag].slice(-800);
+  return out;
+}
 async function sincronizarEntrada() {
   // A nuvem manda: se já há estado guardado na conta, é ele que vale.
   // REGRA DE SEGURANÇA (lição de 28/11/2026): um ERRO de leitura NUNCA é
@@ -1724,10 +1776,12 @@ async function sincronizarEntrada() {
     const { data, error } = await sb.from("estados").select("estado").eq("user_id", sessao.user.id).maybeSingle();
     if (error) throw error;
     if (data && data.estado) {
-      const base = estadoVazio();
-      S = Object.assign(base, data.estado);
-      S.settings = Object.assign(base.settings, (data.estado && data.estado.settings) || {});
+      S = fundirEstados(S, data.estado);
       try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) {}
+      nuvemPronta = true;
+      // devolve à nuvem o que só existia neste aparelho (a fusão no envio
+      // volta a conferir, por isso isto é seguro mesmo com a nuvem mexida)
+      await subirNuvem();
     } else if (estadoTemDados()) {
       // conta nova na nuvem, mas este aparelho já tem dados: sobem
       await subirNuvem();
@@ -2010,6 +2064,17 @@ async function iniciar() {
   // Botão "Tentar de novo" do aviso de nuvem + nova tentativa automática
   // quando a internet voltar: a ligação à conta nunca fica morta em
   // silêncio à espera de o usuário adivinhar.
+  // Aba restaurada da memória (pageshow) ou janela que volta ao foco:
+  // também volta a ler a nuvem — o visibilitychange nem sempre chega.
+  const sincronizarSeAntigo = async () => {
+    if (!sb || !sessao) return;
+    if (ultimaSyncOk && (Date.now() - ultimaSyncOk.getTime()) < 60000) return;
+    await sincronizarEntrada();
+    await carregarBancoPendentes();
+    render();
+  };
+  window.addEventListener("pageshow", sincronizarSeAntigo);
+  window.addEventListener("focus", sincronizarSeAntigo);
   const btnNuvem = $("#btnRetentarNuvem");
   if (btnNuvem) btnNuvem.onclick = async () => { if (!sb || !sessao) return; await sincronizarEntrada(); await carregarBancoPendentes(); render(); };
   window.addEventListener("online", async () => { if (!sb || !sessao) return; await sincronizarEntrada(); await carregarBancoPendentes(); render(); });
