@@ -1504,13 +1504,13 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 31;
+const BUILD_APP = 32;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
     if (!r.ok) return;
     const j = await r.json();
-    const servidor = parseInt(j && j.versao, 10) || 0;
+    const servidor = parseInt(j && (j.build || j.versao), 10) || 0;
     if (servidor > BUILD_APP) {
       if (sessionStorage.getItem("recarregouPara") === String(servidor)) return;
       sessionStorage.setItem("recarregouPara", String(servidor));
