@@ -25,8 +25,9 @@ function dataDiaria(iso: string): string {
 function fonteSugerida(banco: string, tipo: string, descricao: string): string {  const d = (descricao || "").toUpperCase();
   if (tipo !== "CREDIT") return "gasto";
   if (d.includes("H.FORTE") || d.includes("HFORTE") || d.includes("H FORTE")) return "hforte";
-  if (banco === "Digio") return "uber99"; // Uber Conta: o que entra é repasse Uber/99
-  if (d.includes("UBER") || d.includes("99PAY") || d.includes("99 ")) return "uber99";
+  if (banco === "Digio") return "uber"; // Uber Conta: o que entra é repasse da Uber
+  if (d.includes("UBER")) return "uber";
+  if (d.includes("99PAY") || d.includes("99 ")) return "f99";
   if (d.includes("PIX")) return "pix";
   return "outros";
 }

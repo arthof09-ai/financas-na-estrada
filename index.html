@@ -196,7 +196,11 @@ function rotuloDia(dia) {
 
 /* ================= fontes ================= */
 const FONTES = {
+  uber:     { nome: "Uber",     icone: "🚗" },
+  f99:      { nome: "99",       icone: "🚕" },
   uber99:   { nome: "Uber/99",  icone: "🚗" },
+  uber:     { nome: "Uber",     icone: "🚗" },
+  f99:      { nome: "99",       icone: "🚕" },
   hforte:   { nome: "H. Forte (empresa)", icone: "🏢" },
   pirulito: { nome: "Pirulito", icone: "🍭" },
   bolo:     { get nome() { return nomeProdutoTitulo(); }, icone: "🍰" },
@@ -204,7 +208,11 @@ const FONTES = {
   gasto:    { nome: "Gasto",    icone: "🧾" },
   ajuste:   { nome: "Tirada do dia", icone: "➖" }
 };
-const ORDEM_FONTES = ["uber99", "hforte", "pirulito", "bolo", "outros"];
+const ORDEM_FONTES = ["uber", "f99", "hforte", "pirulito", "bolo", "outros"];
+/* ORDEM_TODAS inclui a fonte legada "uber99" (lançamentos antigos, de antes da
+   separação Uber/99 da v33): ela continua a aparecer nas quebras por fonte do
+   dia e do mês, mas já não é botão de lançamento novo. */
+const ORDEM_TODAS = ["uber", "f99", "uber99", "hforte", "pirulito", "bolo", "outros"];
 /* produto personalizável (fase 2): a categoria interna continua "bolo";
    só os rótulos seguem o nome que o usuário cadastrou no Perfil */
 function nomeProduto() { const n = ((S.settings && S.settings.produtoNome) || "").trim(); return n || "bolo de pote"; }
@@ -435,6 +443,17 @@ function totalDiaFonte(dia) {
       out[l.deFonte] = r2(out[l.deFonte] - l.valor);
       if (out[l.deFonte] <= 0) delete out[l.deFonte];
     }
+  }
+  return out;
+}
+/* Total do mês por fonte (v33, pedido do Mestre 04/12/2026): soma o
+   totalDiaFonte de cada dia do mês — mesma conta do "De onde veio" do dia,
+   incluindo as tiradas com fonte (baixam a fonte de onde saíram). */
+function totalMesFonte(mes) {
+  const out = {};
+  for (let d = 1; d <= 31; d++) {
+    const pf = totalDiaFonte(mes + "-" + String(d).padStart(2, "0"));
+    for (const f in pf) out[f] = r2((out[f] || 0) + pf[f]);
   }
   return out;
 }
@@ -751,7 +770,7 @@ function renderHoje() {
     <div class="linha"><span>Entrou</span><span class="valor-pos">${fmt(soma.entrou)}</span></div>
     <div class="linha"><span>Saiu</span><span class="valor-neg">${fmt(soma.saiu)}</span></div>
     <h2 style="margin-top:12px">De onde veio</h2>
-    ${fontesVisiveis().map(f => porFonte[f] ? `<div class="linha"><span>${FONTES[f].icone} ${FONTES[f].nome}</span><span class="valor-pos">${fmt(porFonte[f])}</span></div>` : "").join("") || '<div class="vazio">Nada lançado neste dia ainda. Toque no + para começar.</div>'}
+    ${ORDEM_TODAS.filter(f => f !== "hforte" || souDono()).map(f => porFonte[f] ? `<div class="linha"><span>${FONTES[f].icone} ${FONTES[f].nome}</span><span class="valor-pos">${fmt(porFonte[f])}</span></div>` : "").join("") || '<div class="vazio">Nada lançado neste dia ainda. Toque no + para começar.</div>'}
     ${boloAguard.filter(v => v.data === dia).length ? `<div class="pequeno" style="margin-top:8px">🍰 Vendas de ${nomeProduto()} a aguardar o Pix: <b>${fmt(boloAguard.filter(v => v.data === dia).reduce((a, v) => a + v.valor, 0))}</b> (entra na diária quando o Pix cair)</div>` : ""}
   </div>
   ${metaCard ? `<div class="grupo">
@@ -961,8 +980,8 @@ function editarLancamento(id) {
   abrirModal(`<h3>${f.icone} ${esc(f.nome)}</h3>
     <div class="campo"><label>Valor (R$)</label><input id="eValor" type="number" inputmode="decimal" min="0" step="0.01" value="${l.valor}"></div>
     <div class="campo"><label>Data</label><input id="eData" type="date" value="${l.data}"></div>
-    ${l.fonte !== "gasto" && l.fonte !== "ajuste" && ORDEM_FONTES.includes(l.fonte) ? `<div class="campo"><label>Fonte</label><select id="eFonte">${fontesVisiveis().map(x => `<option value="${x}" ${x === l.fonte ? "selected" : ""}>${FONTES[x].icone} ${FONTES[x].nome}</option>`).join("")}</select></div>` : ""}
-    ${l.fonte === "ajuste" ? `<div class="campo"><label>Tirar de onde?</label><select id="eDeFonte"><option value="">Não importa a fonte</option>${fontesVisiveis().map(x => `<option value="${x}" ${x === l.deFonte ? "selected" : ""}>${FONTES[x].icone} ${FONTES[x].nome}</option>`).join("")}</select></div>` : ""}
+    ${l.fonte !== "gasto" && l.fonte !== "ajuste" && ORDEM_TODAS.includes(l.fonte) ? `<div class="campo"><label>Fonte</label><select id="eFonte">${(fontesVisiveis().includes(l.fonte) ? fontesVisiveis() : [l.fonte, ...fontesVisiveis()]).map(x => `<option value="${x}" ${x === l.fonte ? "selected" : ""}>${FONTES[x].icone} ${FONTES[x].nome}</option>`).join("")}</select></div>` : ""}
+    ${l.fonte === "ajuste" ? `<div class="campo"><label>Tirar de onde?</label><select id="eDeFonte"><option value="">Não importa a fonte</option>${ORDEM_TODAS.filter(x => x !== "hforte" || souDono()).map(x => `<option value="${x}" ${x === l.deFonte ? "selected" : ""}>${FONTES[x].icone} ${FONTES[x].nome}</option>`).join("")}</select></div>` : ""}
     <div class="campo"><label>Nota</label><input id="eNota" type="text" maxlength="200" value="${esc(l.nota || "")}"></div>
     <div class="modal-botoes"><button class="btn perigo" id="eApagar">Apagar</button><button class="btn sec" id="eCanc">Voltar</button><button class="btn" id="eSalvar">Salvar</button></div>`);
   $("#eCanc").onclick = fecharModal;
@@ -1142,7 +1161,7 @@ function formComp(id) {
 /* ================= tela METAS ================= */
 function blocoRecorde(titulo, R) {
   if (!R) return "";
-  const fontesRec = [["uber99", "🚗 Diária Uber/99"], ["bolo", `🍰 Diária de ${nomeProduto()}`], ["hforte", "🏢 Diária empresa"], ["pirulito", "🍭 Diária pirulito"], ["outros", "📦 Diária outros"]].filter(([f]) => f !== "hforte" || souDono());
+  const fontesRec = [["uber", "🚗 Diária Uber"], ["f99", "🚕 Diária 99"], ["uber99", "🚗 Diária Uber/99 (antes da separação)"], ["bolo", `🍰 Diária de ${nomeProduto()}`], ["hforte", "🏢 Diária empresa"], ["pirulito", "🍭 Diária pirulito"], ["outros", "📦 Diária outros"]].filter(([f]) => f !== "hforte" || souDono());
   let h = `<h2 style="margin-top:14px">${titulo}</h2>`;
   for (const [f, nome] of fontesRec) {
     const r = R.porFonte[f]; if (!r) continue;
@@ -1160,6 +1179,7 @@ function renderMetas() {
   const diasTrab = diasTrabalhadosMes(mes, null);
   const kmMesVal = S.kmMes[mes] || 0;
   const rkMes = rsPorKm(ganho, kmMesVal);
+  const fontesMes = totalMesFonte(mes);
   const rec = recordesAtuais();
   const anosRec = Object.keys(rec.porAno).sort().reverse();
   const meta = S.settings.metaMes > 0 ? calcMeta(paramsMeta(hoje, ganhoMesAte(mes, hoje), somaDia(hoje).entrou)) : null;
@@ -1180,6 +1200,7 @@ function renderMetas() {
   <div class="grupo">
     <h2>📊 Resumo do mês</h2>
     <div class="linha"><span>Ganhou no mês</span><span class="valor-pos">${fmt(ganho)}</span></div>
+    ${ORDEM_TODAS.filter(f => fontesMes[f] && (f !== "hforte" || souDono())).length ? `<div class="pequeno" style="margin-top:8px">De onde veio no mês</div>` + ORDEM_TODAS.filter(f => fontesMes[f] && (f !== "hforte" || souDono())).map(f => `<div class="linha"><span>${FONTES[f].icone} ${FONTES[f].nome}</span><span class="valor-pos">${fmt(fontesMes[f])}</span></div>`).join("") : ""}
     <div class="linha"><span>Dias trabalhados</span><b>${diasTrab}</b></div>
     <div class="linha"><span>Média por dia trabalhado</span><b>${diasTrab ? fmt(ganho / diasTrab) : "—"}</b></div>
     <div class="campo"><label>Km do mês (contador do painel do carro)</label>
@@ -1323,7 +1344,7 @@ function renderPerfil() {
   </div>
   <div class="grupo">
     <h2>Sobre</h2>
-    <p class="pequeno">Finanças na Estrada — o seu controle de ganhos: Uber/99, empresa, pirulito e ${nomeProduto()}, cada fonte no seu lugar. Feito para si, sem mensalidades. Versão ${FASE2 ? "2 (com login e nuvem)" : "1 (dados neste aparelho)"}.</p>
+    <p class="pequeno">Finanças na Estrada — o seu controle de ganhos: Uber, 99, empresa, pirulito e ${nomeProduto()}, cada fonte no seu lugar. Feito para si, sem mensalidades. Versão ${FASE2 ? "2 (com login e nuvem)" : "1 (dados neste aparelho)"}.</p>
   </div>`;
   $("#pSalvarCfg").onclick = () => {
     S.settings.precoBolo = r2(parseFloat(($("#pPrecoBolo").value || "10").replace(",", ".")) || 10);
@@ -1353,7 +1374,8 @@ function fecharFolha() { $("#folha").classList.remove("aberto"); $("#fundoFolha"
 function folhaFontes() {
   abrirFolha(`<h3>O que você quer lançar?</h3>
     <div class="grade-fontes">
-      <button class="fonte-btn" data-f="uber99">🚗 Uber/99<small>corridas dos apps</small></button>
+      <button class="fonte-btn" data-f="uber">🚗 Uber<small>corridas do app</small></button>
+      <button class="fonte-btn" data-f="f99">🚕 99<small>corridas do app</small></button>
       ${souDono() ? `<button class="fonte-btn" data-f="hforte">🏢 Empresa<small>H. Forte</small></button>` : ""}
       <button class="fonte-btn" data-f="pirulito">🍭 Pirulito<small>corrida particular</small></button>
       ${S.settings.produtoAtivo ? `<button class="fonte-btn" data-f="bolo">🍰 Vendi um ${nomeProduto()}<small>o seu produto</small></button>` : ""}
@@ -1395,7 +1417,7 @@ function folhaValor(fonte) {
     </div>
     <div class="campo"><label>Ou escreva o valor (R$)</label><input id="vCustom" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
     ${ehGasto ? "" : `<div class="campo"><label>Como recebeu</label><div class="seg" id="vForma"><button type="button" data-forma="dinheiro" class="sel">💵 Dinheiro</button><button type="button" data-forma="pix">💠 Pix</button></div></div>`}
-    ${fonte === "ajuste" ? `<div class="campo"><label>Tirar de onde?</label><select id="vDeFonte"><option value="">Não importa a fonte (baixa só o total do dia)</option>${fontesVisiveis().map(x => `<option value="${x}">${FONTES[x].icone} ${FONTES[x].nome}</option>`).join("")}</select><div class="pequeno">Escolhendo a fonte, a baixa aparece também no "De onde veio" e nos recordes dela.</div></div>` : ""}
+    ${fonte === "ajuste" ? `<div class="campo"><label>Tirar de onde?</label><select id="vDeFonte"><option value="">Não importa a fonte (baixa só o total do dia)</option>${ORDEM_TODAS.filter(x => x !== "hforte" || souDono()).map(x => `<option value="${x}">${FONTES[x].icone} ${FONTES[x].nome}</option>`).join("")}</select><div class="pequeno">Escolhendo a fonte, a baixa aparece também no "De onde veio" e nos recordes dela.</div></div>` : ""}
     <div class="campo"><label>Dia</label><input id="vData" type="date" value="${hojeISO()}"></div>
     <div class="campo"><label>Nota (opcional)</label><input id="vNota" type="text" maxlength="200" placeholder=""></div>
     <div class="modal-botoes"><button class="btn sec" id="fVolta">Voltar</button><button class="btn" id="fConf">Confirmar</button></div>`);
@@ -1504,7 +1526,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 32;
+const BUILD_APP = 33;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
@@ -1569,8 +1591,10 @@ async function sincronizarEntrada() {
 }
 /* ---------- ponte do banco: transações a confirmar (v14) ---------- */
 let bancoPendentes = [];
-const FONTES_CONFIRMAR = ["uber99", "hforte", "pirulito", "bolo", "outros", "gasto"];
+const FONTES_CONFIRMAR = ["uber", "f99", "uber99", "hforte", "pirulito", "bolo", "outros", "gasto"];
 function fontePadraoTx(tx) {
+  /* Digio é a Uber Conta: sugestões antigas "uber99" vindas da Digio são Uber (v33). */
+  if (tx.fonte_sugerida === "uber99" && tx.banco === "Digio") return "uber";
   if (FONTES_CONFIRMAR.includes(tx.fonte_sugerida)) return (!souDono() && tx.fonte_sugerida === "hforte") ? "outros" : tx.fonte_sugerida;
   return tx.tipo === "DEBIT" ? "gasto" : "outros";
 }
