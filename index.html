@@ -137,6 +137,7 @@ input[type=file]{display:none}
   <section class="tela" id="tela-lancamentos"></section>
   <section class="tela" id="tela-contas"></section>
   <section class="tela" id="tela-metas"></section>
+  <section class="tela" id="tela-calendario"></section>
   <section class="tela" id="tela-perfil"></section>
   <section class="tela" id="tela-dev"></section>
 </main>
@@ -407,11 +408,12 @@ function juntarRecordes(base, calc) {
 const CHAVE = "financasNaEstrada.v1";
 function estadoVazio() {
   return {
-    settings: { metaMes: 0, diasPlanejados: 24, modoPlano: "mes", folgasSemana: [], diasPorMes: {}, testeExtraFolga: false, folgasPorSemana: 2, precoBolo: 10, bancoBolo: "", pluggyId: "", pluggySecret: "", produtoNome: "bolo de pote", produtoAtivo: true },
+    settings: { metaMes: 0, diasPlanejados: 24, modoPlano: "mes", folgasSemana: [], diasPorMes: {}, testeExtraFolga: false, folgasPorSemana: 2, precoBolo: 10, custoBolo: 0, bancoBolo: "", pluggyId: "", pluggySecret: "", produtoNome: "bolo de pote", produtoAtivo: true },
     lancamentos: [],   // {id, data, hora, fonte, valor, nota, estado:'confirmado'|'pendente', vendaId?, pixId?}
     pix: [],           // {id, data, hora, valor, restante, nota}
     vendasBolo: [],    // {id, data, hora, qtd, acrescimo, valor, pagamento:'dinheiro'|'pix', estado:'confirmada'|'aguardando'|'casada'}
     dias: {},          // 'YYYY-MM-DD' -> {km, horas}
+    horasMes: {},      // 'YYYY-MM' -> horas do contador mensal (v34)
     kmMes: {},         // 'YYYY-MM' -> km do contador mensal
     contas: [],        // {id, nome, saldo, atualizadoEm}
     cartoes: [],       // {id, nome, final, vencDia, fatura, pagoCiclo}
@@ -629,10 +631,11 @@ const SECOES = [
   { id: "lancamentos", titulo: "🧾 Lançamentos" },
   { id: "contas", titulo: "💳 Contas" },
   { id: "metas", titulo: "🎯 Metas" },
+  { id: "calendario", titulo: "📅 Calendário" },
   { id: "perfil", titulo: "👤 Perfil" }
 ];
 let SECOES_ATIVAS = SECOES;
-const UI = { secao: "hoje", dia: hojeISO() };
+const UI = { secao: "hoje", dia: hojeISO(), cal: { nivel: "anos", ano: null, mes: null } };
 let toastTimer = null;
 function toast(msg) {
   const t = $("#toast"); t.textContent = msg; t.classList.add("visivel");
@@ -648,7 +651,7 @@ function irPara(secao) {
   window.scrollTo(0, 0);
 }
 function render() {
-  ({ hoje: renderHoje, lancamentos: renderLancamentos, contas: renderContas, metas: renderMetas, perfil: renderPerfil, dev: renderDev })[UI.secao]();
+  ({ hoje: renderHoje, lancamentos: renderLancamentos, contas: renderContas, metas: renderMetas, calendario: renderCalendario, perfil: renderPerfil, dev: renderDev })[UI.secao]();
 }
 /* ---------- modal genérico ---------- */
 function abrirModal(html) { $("#modal").innerHTML = html; $("#modal").classList.add("aberto"); $("#fundoModal").classList.add("aberto"); }
@@ -715,19 +718,20 @@ function renderHoje() {
   const seg = segundaDe(dia), dom = somaDias(seg, 6);
   let semHtml = "";
   {
-    let totSem = 0, kmSem = 0, linhas = "";
+    let totSem = 0, kmSem = 0, horasSem = 0, linhas = "";
     const efSem = extraFolgaDaSemana(seg);
     const nomes = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
     for (let i = 0; i < 7; i++) {
       const d = somaDias(seg, i);
       const g = somaDia(d).entrou; totSem = r2(totSem + g);
       const km = S.dias[d] && S.dias[d].km ? S.dias[d].km : 0; kmSem += km;
-      linhas += `<tr class="${d === hoje ? "hoje" : ""}"><td>${nomes[i]} ${dataCurta(d).slice(0, 5)}${efSem.extraDatas.has(d) ? " ⭐" : ""}</td><td>${g ? fmt(g) : "—"}</td><td>${km ? km.toLocaleString("pt-BR") : "—"}</td></tr>`;
+      const hr = S.dias[d] && S.dias[d].horas ? +S.dias[d].horas : 0; horasSem = r2(horasSem + hr);
+      linhas += `<tr class="${d === hoje ? "hoje" : ""}"><td>${nomes[i]} ${dataCurta(d).slice(0, 5)}${efSem.extraDatas.has(d) ? " ⭐" : ""}</td><td>${g ? fmt(g) : "—"}</td><td>${km ? km.toLocaleString("pt-BR") : "—"}</td><td>${hr ? fmtHoras(hr) : "—"}</td></tr>`;
     }
     const rkSem = rsPorKm(totSem, kmSem);
     const provSem = hoje <= dom;
-    semHtml = `<table class="semana"><thead><tr><th>Dia</th><th>Ganhos</th><th>Km</th></tr></thead><tbody>${linhas}</tbody>
-      <tfoot><tr><td>Total da semana</td><td>${fmt(totSem)}</td><td>${kmSem ? kmSem.toLocaleString("pt-BR") : "—"}</td></tr></tfoot></table>
+    semHtml = `<table class="semana"><thead><tr><th>Dia</th><th>Ganhos</th><th>Km</th><th>Horas</th></tr></thead><tbody>${linhas}</tbody>
+      <tfoot><tr><td>Total da semana</td><td>${fmt(totSem)}</td><td>${kmSem ? kmSem.toLocaleString("pt-BR") : "—"}</td><td>${horasSem ? fmtHoras(horasSem) : "—"}</td></tr></tfoot></table>
       <div class="pequeno">R$/km da semana: <b>${rkSem == null ? "— (sem km anotado nos dias)" : "R$ " + fmtKm(rkSem)}</b>${meta ? ` · Meta da semana: <b>${fmt(meta.semanal)}</b> · Falta <b>${fmt(Math.max(0, r2(meta.semanal - (efSem.ligado ? efSem.totalConta : totSem))))}</b> — no seu ritmo, dá para buscar 💪` : ""}${efSem.ligado && efSem.qtdExtra > 0 ? `<br>⭐ Extra de folga: <b>${fmt(efSem.totalExtra)}</b> em ${efSem.qtdExtra} dia(s) — não conta na meta da semana${provSem ? " (por enquanto: a conta fecha no domingo)" : ""}` : ""}</div>`;
   }
   const avisos = avisosVencimento();
@@ -770,7 +774,7 @@ function renderHoje() {
     <div class="linha"><span>Entrou</span><span class="valor-pos">${fmt(soma.entrou)}</span></div>
     <div class="linha"><span>Saiu</span><span class="valor-neg">${fmt(soma.saiu)}</span></div>
     <h2 style="margin-top:12px">De onde veio</h2>
-    ${ORDEM_TODAS.filter(f => f !== "hforte" || souDono()).map(f => porFonte[f] ? `<div class="linha"><span>${FONTES[f].icone} ${FONTES[f].nome}</span><span class="valor-pos">${fmt(porFonte[f])}</span></div>` : "").join("") || '<div class="vazio">Nada lançado neste dia ainda. Toque no + para começar.</div>'}
+    ${ORDEM_TODAS.filter(f => f !== "hforte" || souDono()).map(f => porFonte[f] ? `<div class="linha"><span>${FONTES[f].icone} ${FONTES[f].nome}${f === "bolo" ? sufixoBolo(dia, dia, porFonte[f]) : ""}</span><span class="valor-pos">${fmt(porFonte[f])}</span></div>` : "").join("") || '<div class="vazio">Nada lançado neste dia ainda. Toque no + para começar.</div>'}
     ${boloAguard.filter(v => v.data === dia).length ? `<div class="pequeno" style="margin-top:8px">🍰 Vendas de ${nomeProduto()} a aguardar o Pix: <b>${fmt(boloAguard.filter(v => v.data === dia).reduce((a, v) => a + v.valor, 0))}</b> (entra na diária quando o Pix cair)</div>` : ""}
   </div>
   ${metaCard ? `<div class="grupo">
@@ -1158,6 +1162,134 @@ function formComp(id) {
   if (id) $("#fApagar").onclick = () => confirmar("Apagar conta fixa?", `"${c.nome}" será apagada.`, "Apagar", () => { S.compromissos = S.compromissos.filter(x => x.id !== id); guardar(); render(); });
 }
 
+/* ================= CALENDÁRIO e totais (v34, pedido do Mestre 04/12/2026) =================
+   Ano -> mês -> dia, tudo por fonte. As horas do mês vêm do total do contador
+   (S.horasMes) quando ele o fornece; sem ele, somam-se as horas dos dias
+   (S.dias). A quantidade de bolos vem das vendas confirmadas/casadas e o
+   livre = bruto - quantidade x custo (settings.custoBolo, no Perfil). */
+function horasEntre(de, ate) { let t = 0; for (const d in (S.dias || {})) if (d >= de && d <= ate && S.dias[d] && S.dias[d].horas) t += (+S.dias[d].horas || 0); return r2(t); }
+function horasMesEfetivo(mes) { const v = (S.horasMes || {})[mes]; return v > 0 ? v : horasEntre(mes + "-01", mes + "-31"); }
+function fmtHoras(h) { if (!h || h <= 0) return "0h"; const v = Math.round(h * 10) / 10; return (Number.isInteger(v) ? String(v) : String(v).replace(".", ",")) + "h"; }
+function boloQtdEntre(de, ate) { let q = 0; for (const v of (S.vendasBolo || [])) if (v.data >= de && v.data <= ate && (v.estado === "confirmada" || v.estado === "casada")) q += (v.qtd || 0); return q; }
+function boloLivre(bruto, qtd) { const c = +(S.settings.custoBolo || 0); return (c > 0 && qtd > 0) ? r2(bruto - qtd * c) : null; }
+function sufixoBolo(de, ate, bruto) { const q = boloQtdEntre(de, ate); if (!q) return ""; const lv = boloLivre(bruto, q); return " · " + q + " un." + (lv != null ? " · livre " + fmt(lv) : ""); }
+function detalheMesDados(mes) {
+  const g = ganhoMesAte(mes, null);
+  const fontes = totalMesFonte(mes);
+  const temLanc = g > 0 || Object.keys(fontes).length > 0;
+  const h = (S.historico || []).find(x => x.mes === mes);
+  return {
+    total: temLanc ? g : (h ? (h.total || 0) : 0),
+    fontes,
+    dias: temLanc ? diasTrabalhadosMes(mes, null) : (h ? (h.dias || 0) : 0),
+    km: (S.kmMes && S.kmMes[mes]) || (!temLanc && h ? (h.km || 0) : 0),
+    horas: horasMesEfetivo(mes),
+    importado: (!temLanc && h) ? h : null,
+    temDados: temLanc || !!h || !!((S.kmMes || {})[mes]) || !!((S.horasMes || {})[mes])
+  };
+}
+function resumoAno(ano) {
+  let total = 0, dias = 0, km = 0, horas = 0, hist = 0; const fontes = {};
+  for (let m = 1; m <= 12; m++) {
+    const d = detalheMesDados(ano + "-" + String(m).padStart(2, "0"));
+    total = r2(total + d.total); dias += d.dias; km += d.km || 0; horas = r2(horas + d.horas);
+    if (d.importado) hist = r2(hist + d.total);
+    else for (const f in d.fontes) fontes[f] = r2((fontes[f] || 0) + d.fontes[f]);
+  }
+  return { total, dias, km, horas, fontes, hist };
+}
+function anosComDados() {
+  const anos = new Set();
+  for (const l of S.lancamentos) anos.add((l.data || "").slice(0, 4));
+  for (const h of (S.historico || [])) anos.add((h.mes || "").slice(0, 4));
+  for (const m in (S.kmMes || {})) anos.add(m.slice(0, 4));
+  for (const m in (S.horasMes || {})) anos.add(m.slice(0, 4));
+  for (const d in (S.dias || {})) anos.add(d.slice(0, 4));
+  anos.add(hojeISO().slice(0, 4));
+  return [...anos].filter(a => /^\d{4}$/.test(a)).sort().reverse();
+}
+function renderCalendario() {
+  const el = $("#tela-calendario");
+  const cal = UI.cal;
+  const mesesNomes = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  const linhasFontes = (fontes) => ORDEM_TODAS.filter(f => fontes[f] && (f !== "hforte" || souDono())).map(f => `<div class="linha"><span>${FONTES[f].icone} ${FONTES[f].nome}</span><span class="valor-pos">${fmt(fontes[f])}</span></div>`).join("");
+  if (cal.nivel === "ano" && cal.ano) {
+    const a = cal.ano, r = resumoAno(a);
+    const qtdAno = boloQtdEntre(a + "-01-01", a + "-12-31");
+    const lvAno = boloLivre(r.fontes.bolo || 0, qtdAno);
+    let meses = "";
+    for (let m = 12; m >= 1; m--) {
+      const mes = a + "-" + String(m).padStart(2, "0");
+      const d = detalheMesDados(mes);
+      if (!d.temDados && mes !== mesDe(hojeISO())) continue;
+      meses += `<div class="grupo" style="cursor:pointer" data-cal="mes:${mes}"><div class="linha"><span><b>${mesesNomes[m - 1]}</b></span><span class="valor-pos"><b>${fmt(d.total)}</b></span></div><div class="pequeno">${d.dias} dias trabalhados${d.km ? " · " + d.km.toLocaleString("pt-BR") + " km" : ""}${d.horas ? " · " + fmtHoras(d.horas) : ""}</div></div>`;
+    }
+    el.innerHTML = `
+  <div class="grupo">
+    <button class="btn sec peq" data-cal="voltar">‹ Todos os anos</button>
+    <h2 style="margin-top:10px">📅 ${a}</h2>
+    <div class="linha"><span>Ganhou no ano</span><span class="valor-pos"><b>${fmt(r.total)}</b></span></div>
+    ${linhasFontes(r.fontes)}
+    ${r.hist ? `<div class="linha"><span>📜 Histórico importado (sem separação por fonte)</span><span class="valor-pos">${fmt(r.hist)}</span></div>` : ""}
+    <div class="linha"><span>Dias trabalhados</span><b>${r.dias}</b></div>
+    <div class="linha"><span>Média por dia trabalhado</span><b>${r.dias ? fmt(r.total / r.dias) : "—"}</b></div>
+    ${r.km ? `<div class="linha"><span>Km no ano</span><b>${r.km.toLocaleString("pt-BR")}</b></div><div class="linha"><span>R$/km do ano</span><b>R$ ${fmtKm(r.total / r.km)}</b></div>` : ""}
+    ${r.horas ? `<div class="linha"><span>Horas trabalhadas</span><b>${fmtHoras(r.horas)}</b></div><div class="linha"><span>Média de horas por dia trabalhado</span><b>${r.dias ? fmtHoras(r2(r.horas / r.dias)) : "—"}</b></div><div class="linha"><span>Ganho por hora</span><b>${fmt(r.total / r.horas)}/h</b></div>` : ""}
+    ${qtdAno ? `<div class="linha"><span>🍰 ${nomeProdutoTitulo()} vendidos no ano</span><b>${qtdAno} un.</b></div>` : ""}
+    ${lvAno != null ? `<div class="linha"><span>🍰 Livre do ${nomeProduto()} no ano</span><span class="valor-pos"><b>${fmt(lvAno)}</b></span></div>` : ""}
+  </div>
+  <div class="pequeno" style="margin:10px 2px 6px">Toque num mês para ver o detalhe dele:</div>
+  ${meses}`;
+  } else if (cal.nivel === "mes" && cal.mes) {
+    const mes = cal.mes, d = detalheMesDados(mes);
+    const partes = mes.split("-").map(Number), anoM = partes[0], mm = partes[1];
+    const diasNoMes = new Date(anoM, mm, 0).getDate();
+    const qtdMes = boloQtdEntre(mes + "-01", mes + "-31");
+    const lvMes = boloLivre(d.fontes.bolo || 0, qtdMes);
+    let diasHtml = "";
+    for (let dd = diasNoMes; dd >= 1; dd--) {
+      const dia = mes + "-" + String(dd).padStart(2, "0");
+      const ent = somaDia(dia).entrou;
+      const inf = (S.dias || {})[dia] || {};
+      if (!ent && !inf.km && !inf.horas && !S.lancamentos.some(l => l.data === dia)) continue;
+      diasHtml += `<div class="grupo" style="cursor:pointer" data-cal="dia:${dia}"><div class="linha"><span><b>${rotuloDia(dia)}</b></span><span class="valor-pos">${ent ? fmt(ent) : "—"}</span></div>${inf.km || inf.horas ? `<div class="pequeno">${inf.km ? inf.km.toLocaleString("pt-BR") + " km" : ""}${inf.km && inf.horas ? " · " : ""}${inf.horas ? fmtHoras(+inf.horas) : ""}</div>` : ""}</div>`;
+    }
+    el.innerHTML = `
+  <div class="grupo">
+    <button class="btn sec peq" data-cal="voltar">‹ ${anoM}</button>
+    <h2 style="margin-top:10px">📅 ${nomeMes(mes)}</h2>
+    <div class="linha"><span>Ganhou no mês</span><span class="valor-pos"><b>${fmt(d.total)}</b></span></div>
+    ${linhasFontes(d.fontes)}
+    ${d.importado ? `<div class="pequeno">📜 Mês importado da sua folha antiga: total, km e dias guardados. A separação por fonte existe nos lançamentos feitos no app.</div>` : ""}
+    <div class="linha"><span>Dias trabalhados</span><b>${d.dias}</b></div>
+    <div class="linha"><span>Média por dia trabalhado</span><b>${d.dias ? fmt(d.total / d.dias) : "—"}</b></div>
+    <div class="campo"><label>Km do mês (contador do painel)</label><div style="display:flex;gap:8px"><input id="calKm" type="number" inputmode="numeric" min="0" step="1" value="${(S.kmMes || {})[mes] || ""}" placeholder="Ex.: 3500"><button class="btn" id="calKmSalvar">Guardar</button></div></div>
+    <div class="campo"><label>Horas do mês (contador do painel)</label><div style="display:flex;gap:8px"><input id="calHoras" type="number" inputmode="decimal" min="0" step="0.5" value="${(S.horasMes || {})[mes] || ""}" placeholder="Ex.: 152"><button class="btn" id="calHorasSalvar">Guardar</button></div></div>
+    ${d.km ? `<div class="linha"><span>R$/km do mês</span><b>R$ ${fmtKm(d.total / d.km)}</b></div>` : ""}
+    ${d.horas ? `<div class="linha"><span>Horas trabalhadas</span><b>${fmtHoras(d.horas)}</b></div><div class="linha"><span>Média de horas por dia trabalhado</span><b>${d.dias ? fmtHoras(r2(d.horas / d.dias)) : "—"}</b></div><div class="linha"><span>Ganho por hora</span><b>${fmt(d.total / d.horas)}/h</b></div>` : ""}
+    ${qtdMes ? `<div class="linha"><span>🍰 ${nomeProdutoTitulo()} vendidos</span><b>${qtdMes} un.</b></div>` : ""}
+    ${lvMes != null ? `<div class="linha"><span>🍰 Livre do ${nomeProduto()} no mês</span><span class="valor-pos"><b>${fmt(lvMes)}</b></span></div>` : ""}
+  </div>
+  <div class="pequeno" style="margin:10px 2px 6px">Toque num dia para abrir o detalhe dele:</div>
+  ${diasHtml || '<div class="vazio">Nada neste mês ainda.</div>'}`;
+    const bk = $("#calKmSalvar"); if (bk) bk.onclick = () => { const v = parseFloat(($("#calKm").value || "0").replace(",", ".")) || 0; if (v > 0) S.kmMes[mes] = v; else delete S.kmMes[mes]; guardar(); toast("Km do mês guardado ✓"); render(); };
+    const bh = $("#calHorasSalvar"); if (bh) bh.onclick = () => { const v = parseFloat(($("#calHoras").value || "0").replace(",", ".")) || 0; if (v > 0) S.horasMes[mes] = v; else delete S.horasMes[mes]; guardar(); toast("Horas do mês guardadas ✓"); render(); };
+  } else {
+    const anos = anosComDados();
+    el.innerHTML = `<div class="grupo"><h2>📅 Calendário</h2><div class="pequeno">Toque num ano para ver quanto fez em cada fonte; dentro do ano, toque num mês; dentro do mês, toque num dia.</div></div>` +
+      anos.map(a => { const r = resumoAno(a); return `<div class="grupo" style="cursor:pointer" data-cal="ano:${a}"><div class="linha"><span><b>${a}</b></span><span class="valor-pos"><b>${fmt(r.total)}</b></span></div><div class="pequeno">${r.dias} dias trabalhados${r.km ? " · " + r.km.toLocaleString("pt-BR") + " km" : ""}${r.horas ? " · " + fmtHoras(r.horas) : ""}</div></div>`; }).join("");
+  }
+  $$("#tela-calendario [data-cal]").forEach(b => b.onclick = () => {
+    const v = b.dataset.cal;
+    if (v === "voltar") { if (UI.cal.nivel === "mes") UI.cal.nivel = "ano"; else { UI.cal.nivel = "anos"; UI.cal.ano = null; } render(); window.scrollTo(0, 0); return; }
+    const par = v.split(":"), tipo = par[0], val = par[1];
+    if (tipo === "ano") UI.cal = { nivel: "ano", ano: val, mes: null };
+    else if (tipo === "mes") UI.cal = { nivel: "mes", ano: val.slice(0, 4), mes: val };
+    else if (tipo === "dia") { UI.dia = val; irPara("hoje"); return; }
+    render(); window.scrollTo(0, 0);
+  });
+}
+
 /* ================= tela METAS ================= */
 function blocoRecorde(titulo, R) {
   if (!R) return "";
@@ -1179,6 +1311,7 @@ function renderMetas() {
   const diasTrab = diasTrabalhadosMes(mes, null);
   const kmMesVal = S.kmMes[mes] || 0;
   const rkMes = rsPorKm(ganho, kmMesVal);
+  const horasMesVal = horasMesEfetivo(mes);
   const fontesMes = totalMesFonte(mes);
   const rec = recordesAtuais();
   const anosRec = Object.keys(rec.porAno).sort().reverse();
@@ -1200,7 +1333,7 @@ function renderMetas() {
   <div class="grupo">
     <h2>📊 Resumo do mês</h2>
     <div class="linha"><span>Ganhou no mês</span><span class="valor-pos">${fmt(ganho)}</span></div>
-    ${ORDEM_TODAS.filter(f => fontesMes[f] && (f !== "hforte" || souDono())).length ? `<div class="pequeno" style="margin-top:8px">De onde veio no mês</div>` + ORDEM_TODAS.filter(f => fontesMes[f] && (f !== "hforte" || souDono())).map(f => `<div class="linha"><span>${FONTES[f].icone} ${FONTES[f].nome}</span><span class="valor-pos">${fmt(fontesMes[f])}</span></div>`).join("") : ""}
+    ${ORDEM_TODAS.filter(f => fontesMes[f] && (f !== "hforte" || souDono())).length ? `<div class="pequeno" style="margin-top:8px">De onde veio no mês</div>` + ORDEM_TODAS.filter(f => fontesMes[f] && (f !== "hforte" || souDono())).map(f => `<div class="linha"><span>${FONTES[f].icone} ${FONTES[f].nome}${f === "bolo" ? sufixoBolo(mes + "-01", mes + "-31", fontesMes[f]) : ""}</span><span class="valor-pos">${fmt(fontesMes[f])}</span></div>`).join("") : ""}
     <div class="linha"><span>Dias trabalhados</span><b>${diasTrab}</b></div>
     <div class="linha"><span>Média por dia trabalhado</span><b>${diasTrab ? fmt(ganho / diasTrab) : "—"}</b></div>
     <div class="campo"><label>Km do mês (contador do painel do carro)</label>
@@ -1208,6 +1341,13 @@ function renderMetas() {
       <button class="btn" id="kmMesSalvar">Guardar</button></div></div>
     <div class="linha"><span>R$/km do mês</span><b>${rkMes == null ? "— aguardando o km do mês" : "R$ " + fmtKm(rkMes)}</b></div>
     <div class="pequeno">O R$/km do mês usa <b>só</b> o km total do contador — nunca a soma dos dias.</div>
+    <div class="campo"><label>Horas do mês (contador do painel do carro)</label>
+      <div style="display:flex;gap:8px"><input id="horasMesInput" type="number" inputmode="decimal" min="0" step="0.5" value="${(S.horasMes || {})[mes] || ""}" placeholder="Ex.: 152">
+      <button class="btn" id="horasMesSalvar">Guardar</button></div></div>
+    ${horasMesVal > 0 ? `<div class="linha"><span>Horas trabalhadas no mês</span><b>${fmtHoras(horasMesVal)}</b></div>
+    <div class="linha"><span>Ganho por hora no mês</span><b>${fmt(ganho / horasMesVal)}/h</b></div>
+    <div class="linha"><span>Média de horas por dia trabalhado</span><b>${diasTrab ? fmtHoras(r2(horasMesVal / diasTrab)) : "—"}</b></div>` : ""}
+    <div class="pequeno">Não precisa anotar as horas de cada dia: no fim do mês, ponha aqui o total de horas do contador e o app tira as médias.</div>
   </div>
   <div class="grupo">
     <h2>🏆 Recordes</h2>
@@ -1287,6 +1427,11 @@ function renderMetas() {
     if (v > 0) S.kmMes[mes] = v; else delete S.kmMes[mes];
     guardar(); toast("Km do mês guardado ✓"); render();
   };
+  $("#horasMesSalvar").onclick = () => {
+    const v = parseFloat(($("#horasMesInput").value || "0").replace(",", ".")) || 0;
+    if (v > 0) S.horasMes[mes] = v; else delete S.horasMes[mes];
+    guardar(); toast("Horas do mês guardadas ✓"); render();
+  };
   const btnRB = $("#editRecordesBase");
   if (btnRB) btnRB.onclick = () => {
     const nomes = { diaria_uber: "Diária Uber/99", diaria_bolo: `Diária de ${nomeProduto()}`, diaria_empresa: "Diária empresa", diaria_total: "Diária total", semana: "Semana", mes: "Mês", per_km: "R$/km" };
@@ -1309,6 +1454,7 @@ function renderPerfil() {
     <h2>⚙️ Configurações</h2>
     <div class="campo"><label>Nome do seu produto</label><input id="pProdutoNome" type="text" maxlength="30" value="${esc(S.settings.produtoNome || "bolo de pote")}" placeholder="Ex.: bolo de pote, brigadeiro"></div>
     <div class="campo"><label>Preço base do produto (R$)</label><input id="pPrecoBolo" type="number" inputmode="decimal" step="0.01" value="${S.settings.precoBolo}"></div>
+    <div class="campo"><label>Custo de cada produto (R$) — para o app calcular o livre (bruto − custo)</label><input id="pCustoBolo" type="number" inputmode="decimal" step="0.01" value="${S.settings.custoBolo || ""}" placeholder="Ex.: 4,00"></div>
     <div class="campo"><label>Banco do produto (o Pix do produto cai neste banco)</label><input id="pBancoBolo" type="text" maxlength="40" value="${esc(S.settings.bancoBolo)}" placeholder="Ex.: Inter"></div>
     <label class="pequeno" style="display:flex;gap:8px;align-items:center;margin:6px 0 10px"><input id="pProdutoAtivo" type="checkbox" ${S.settings.produtoAtivo ? "checked" : ""} style="width:20px;height:20px"> Vendo um produto (mostra o botão de venda no +)</label>
     <button class="btn" id="pSalvarCfg">Guardar configurações</button>
@@ -1348,6 +1494,7 @@ function renderPerfil() {
   </div>`;
   $("#pSalvarCfg").onclick = () => {
     S.settings.precoBolo = r2(parseFloat(($("#pPrecoBolo").value || "10").replace(",", ".")) || 10);
+    S.settings.custoBolo = Math.max(0, r2(parseFloat(($("#pCustoBolo").value || "0").replace(",", ".")) || 0));
     S.settings.bancoBolo = $("#pBancoBolo").value.trim();
     S.settings.produtoNome = $("#pProdutoNome").value.trim() || "bolo de pote";
     S.settings.produtoAtivo = $("#pProdutoAtivo").checked;
@@ -1526,7 +1673,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 33;
+const BUILD_APP = 34;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
