@@ -420,6 +420,7 @@ function estadoVazio() {
     compromissos: [],  // {id, nome, valor, vencDia, tipo:'despesa'|'receita', pagoCiclo}
     investimentos: [], // {id, nome, valor, atualizadoEm}
     historico: [],     // {mes:'YYYY-MM', total, km, dias}
+    anoExtra: [],      // [{ano:'YYYY', total, km, dias, rotulo}] blocos de ano importados sem separação por mês (v35)
     anos: {},          // {'2025': {total, km, dias}}
     recordesBase: []   // {escopo:'geral'|'2025'..., tipo, valor, rotulo}
   };
@@ -1189,19 +1190,21 @@ function detalheMesDados(mes) {
   };
 }
 function resumoAno(ano) {
-  let total = 0, dias = 0, km = 0, horas = 0, hist = 0; const fontes = {};
+  let total = 0, dias = 0, km = 0, horas = 0, hist = 0; const fontes = {}; const extras = [];
   for (let m = 1; m <= 12; m++) {
     const d = detalheMesDados(ano + "-" + String(m).padStart(2, "0"));
     total = r2(total + d.total); dias += d.dias; km += d.km || 0; horas = r2(horas + d.horas);
     if (d.importado) hist = r2(hist + d.total);
     else for (const f in d.fontes) fontes[f] = r2((fontes[f] || 0) + d.fontes[f]);
   }
-  return { total, dias, km, horas, fontes, hist };
+  for (const x of (S.anoExtra || [])) if (x.ano === ano) { total = r2(total + (x.total || 0)); dias += x.dias || 0; km += x.km || 0; extras.push(x); }
+  return { total, dias, km, horas, fontes, hist, extras };
 }
 function anosComDados() {
   const anos = new Set();
   for (const l of S.lancamentos) anos.add((l.data || "").slice(0, 4));
   for (const h of (S.historico || [])) anos.add((h.mes || "").slice(0, 4));
+  for (const x of (S.anoExtra || [])) anos.add(x.ano || "");
   for (const m in (S.kmMes || {})) anos.add(m.slice(0, 4));
   for (const m in (S.horasMes || {})) anos.add(m.slice(0, 4));
   for (const d in (S.dias || {})) anos.add(d.slice(0, 4));
@@ -1231,6 +1234,7 @@ function renderCalendario() {
     <div class="linha"><span>Ganhou no ano</span><span class="valor-pos"><b>${fmt(r.total)}</b></span></div>
     ${linhasFontes(r.fontes)}
     ${r.hist ? `<div class="linha"><span>📜 Histórico importado (sem separação por fonte)</span><span class="valor-pos">${fmt(r.hist)}</span></div>` : ""}
+    ${(r.extras || []).map(x => `<div class="linha"><span>📜 ${esc(x.rotulo || "Período importado da folha antiga")}</span><span class="valor-pos">${fmt(x.total || 0)}</span></div>`).join("")}
     <div class="linha"><span>Dias trabalhados</span><b>${r.dias}</b></div>
     <div class="linha"><span>Média por dia trabalhado</span><b>${r.dias ? fmt(r.total / r.dias) : "—"}</b></div>
     ${r.km ? `<div class="linha"><span>Km no ano</span><b>${r.km.toLocaleString("pt-BR")}</b></div><div class="linha"><span>R$/km do ano</span><b>R$ ${fmtKm(r.total / r.km)}</b></div>` : ""}
@@ -1673,7 +1677,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 34;
+const BUILD_APP = 35;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
