@@ -1523,6 +1523,7 @@ function renderPerfil() {
 /* ================= folha do + ================= */
 function abrirFolha(html) { $("#folha").innerHTML = html; $("#folha").classList.add("aberto"); $("#fundoFolha").classList.add("aberto"); }
 function fecharFolha() { $("#folha").classList.remove("aberto"); $("#fundoFolha").classList.remove("aberto"); }
+function diaDaFolha() { return UI.secao === "hoje" ? UI.dia : hojeISO(); }
 function folhaFontes() {
   abrirFolha(`<h3>O que você quer lançar?</h3>
     <div class="grade-fontes">
@@ -1570,7 +1571,7 @@ function folhaValor(fonte) {
     <div class="campo"><label>Ou escreva o valor (R$)</label><input id="vCustom" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
     ${ehGasto ? "" : `<div class="campo"><label>Como recebeu</label><div class="seg" id="vForma"><button type="button" data-forma="dinheiro" class="sel">💵 Dinheiro</button><button type="button" data-forma="pix">💠 Pix</button></div></div>`}
     ${fonte === "ajuste" ? `<div class="campo"><label>Tirar de onde?</label><select id="vDeFonte"><option value="">Não importa a fonte (baixa só o total do dia)</option>${ORDEM_TODAS.filter(x => x !== "hforte" || souDono()).map(x => `<option value="${x}">${FONTES[x].icone} ${FONTES[x].nome}</option>`).join("")}</select><div class="pequeno">Escolhendo a fonte, a baixa aparece também no "De onde veio" e nos recordes dela.</div></div>` : ""}
-    <div class="campo"><label>Dia</label><input id="vData" type="date" value="${hojeISO()}"></div>
+    <div class="campo"><label>Dia</label><input id="vData" type="date" value="${diaDaFolha()}"></div>
     <div class="campo"><label>Nota (opcional)</label><input id="vNota" type="text" maxlength="200" placeholder=""></div>
     <div class="modal-botoes"><button class="btn sec" id="fVolta">Voltar</button><button class="btn" id="fConf">Confirmar</button></div>`);
   let forma = "dinheiro";
@@ -1598,7 +1599,7 @@ function folhaBolo() {
       </div></div>
     <p class="medio" id="bTotal"></p>
     <div class="campo"><label>Como pagou</label><div class="seg" id="bForma"><button type="button" data-forma="dinheiro" class="sel">💵 Dinheiro (já recebi)</button><button type="button" data-forma="pix">💠 Pix (vai cair)</button></div></div>
-    <div class="campo"><label>Dia</label><input id="bData" type="date" value="${hojeISO()}"></div>
+    <div class="campo"><label>Dia</label><input id="bData" type="date" value="${diaDaFolha()}"></div>
     <div class="modal-botoes"><button class="btn sec" id="fVolta">Voltar</button><button class="btn" id="fConf">Confirmar venda</button></div>`);
   let qtd = 1, acr = 0, forma = "dinheiro";
   const atualiza = () => { $("#bQtd").textContent = qtd; $("#bTotal").textContent = `Total: ${fmt(totalBolo(qtd, base, acr))} (cada um sai a ${fmt(base + acr)})`; };
@@ -1629,7 +1630,7 @@ function folhaPix() {
     <p class="pequeno">O Pix fica guardado em <b>A confirmar</b> (Lançamentos) para você dizer de onde veio — ou dividir entre fontes. Ele só entra na diária depois de classificado.</p>
     <div class="campo"><label>Valor (R$)</label><input id="pValor" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
     <div class="campo"><label>Quem mandou / nota</label><input id="pNota" type="text" maxlength="200" placeholder="Ex.: nome de quem pagou"></div>
-    <div class="campo"><label>Dia</label><input id="pData" type="date" value="${hojeISO()}"></div>
+    <div class="campo"><label>Dia</label><input id="pData" type="date" value="${diaDaFolha()}"></div>
     <div class="modal-botoes"><button class="btn sec" id="fVolta">Voltar</button><button class="btn" id="fConf">Guardar Pix</button></div>`);
   $("#fVolta").onclick = folhaFontes;
   $("#fConf").onclick = () => {
@@ -1678,7 +1679,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 36;
+const BUILD_APP = 37;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
