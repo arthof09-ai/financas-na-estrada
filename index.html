@@ -638,6 +638,18 @@ const SECOES = [
 ];
 let SECOES_ATIVAS = SECOES;
 const UI = { secao: "hoje", dia: hojeISO(), cal: { nivel: "anos", ano: null, mes: null } };
+function guardarLugar() { try { localStorage.setItem("financas-lugar", JSON.stringify({ secao: UI.secao, dia: UI.dia, cal: UI.cal })); } catch (e) {} }
+function restaurarLugar() {
+  try {
+    const p = JSON.parse(localStorage.getItem("financas-lugar") || "null");
+    if (!p) return;
+    if (p.secao && SECOES_ATIVAS.some(x => x.id === p.secao)) UI.secao = p.secao;
+    if (typeof p.dia === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.dia) && p.dia <= hojeISO()) UI.dia = p.dia;
+    if (p.cal && typeof p.cal === "object") UI.cal = { nivel: ["anos", "ano", "mes"].includes(p.cal.nivel) ? p.cal.nivel : "anos", ano: p.cal.ano || null, mes: p.cal.mes || null };
+  } catch (e) {}
+}
+window.addEventListener("pagehide", guardarLugar);
+document.addEventListener("visibilitychange", () => { if (document.hidden) guardarLugar(); });
 let toastTimer = null;
 function toast(msg) {
   const t = $("#toast"); t.textContent = msg; t.classList.add("visivel");
@@ -654,6 +666,7 @@ function irPara(secao) {
 }
 function render() {
   ({ hoje: renderHoje, lancamentos: renderLancamentos, contas: renderContas, metas: renderMetas, calendario: renderCalendario, perfil: renderPerfil, dev: renderDev })[UI.secao]();
+  guardarLugar();
 }
 /* ---------- modal genérico ---------- */
 function abrirModal(html) { $("#modal").innerHTML = html; $("#modal").classList.add("aberto"); $("#fundoModal").classList.add("aberto"); }
@@ -796,9 +809,9 @@ function renderHoje() {
     <h2>🧾 Lançamentos ${dia === hoje ? "de hoje" : "do dia"}</h2>
     ${lancs.length ? lancs.map(l => linhaLancamento(l)).join("") : '<div class="vazio">Nenhum lançamento neste dia.</div>'}
   </div>`;
-  $("#diaAnt").onclick = () => { UI.dia = somaDias(UI.dia, -1); renderHoje(); };
+  $("#diaAnt").onclick = () => { UI.dia = somaDias(UI.dia, -1); renderHoje(); guardarLugar(); };
   const cardBanco = $("#cardBancoHoje"); if (cardBanco) cardBanco.onclick = () => irPara("lancamentos");
-  $("#diaSeg").onclick = () => { if (UI.dia < hojeISO()) { UI.dia = somaDias(UI.dia, 1); renderHoje(); } };
+  $("#diaSeg").onclick = () => { if (UI.dia < hojeISO()) { UI.dia = somaDias(UI.dia, 1); renderHoje(); guardarLugar(); } };
   ligarCliquesLancamentos($("#tela-hoje"));
   /* Botão "Já paguei" dentro do próprio aviso (pedido do Mestre, 29/11/2026):
      resolve na hora, sem ter de ir a Contas. */
@@ -1679,7 +1692,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 37;
+const BUILD_APP = 38;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
@@ -2051,7 +2064,8 @@ async function iniciar() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
   }
-  irPara("hoje");
+  restaurarLugar();
+  irPara(UI.secao);
   if (veioDoLink) toast("Seus dados entraram ✔");
   // Ao voltar ao app (trocar de app e voltar, desbloquear o telemóvel),
   // volta a buscar o estado à nuvem: o app aberto há horas não fica
