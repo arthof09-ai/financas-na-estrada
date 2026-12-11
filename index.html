@@ -1692,7 +1692,7 @@ let sb = null, sessao = null, nuvemPronta = false, timerUpload = null, ultimaSyn
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 38;
+const BUILD_APP = 39;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), { cache: "no-store" });
@@ -1725,13 +1725,18 @@ async function subirNuvem() {
   try {
     // Antes de enviar, volta a ler a nuvem e FUNDE (v36): um aparelho com
     // uma cópia velha nunca apaga o que a nuvem já tem de mais novo.
-    try {
-      const { data, error } = await sb.from("estados").select("estado").eq("user_id", sessao.user.id).maybeSingle();
-      if (!error && data && data.estado) {
-        S = fundirEstados(S, data.estado);
-        try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) {}
-      }
-    } catch (e) { /* sem rede: envia o que tem; a fusão acontece na próxima */ }
+    // v39 — FECHADO EM CASO DE ERRO: se a leitura da nuvem falhar, NÃO
+    // escreve nada. A versão anterior, quando a leitura falhava, enviava
+    // a cópia local às cegas — e uma cópia velha passava por cima da
+    // nuvem e apagava lançamentos (o desastre de 10/12/2026, três vezes
+    // na mesma noite). Escrever sem ler está proibido: fica no aparelho
+    // e tenta outra vez no próximo guardar/sincronizar.
+    const { data, error } = await sb.from("estados").select("estado").eq("user_id", sessao.user.id).maybeSingle();
+    if (error) throw error;
+    if (data && data.estado) {
+      S = fundirEstados(S, data.estado);
+      try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) {}
+    }
     await sb.from("estados").upsert({ user_id: sessao.user.id, estado: S, atualizado_em: new Date().toISOString() }, { onConflict: "user_id" });
   } catch (e) { /* sem rede agora: fica no aparelho e tenta no próximo guardar */ }
 }
