@@ -204,6 +204,12 @@ async function pluggy(path) {
     param = (k) => u.searchParams.get(k);
   const item = param("itemId"),
     account = param("accountId");
+  if (u.pathname.startsWith("/items/")) {
+    const id = decodeURIComponent(u.pathname.slice(7));
+    if (fase > 0) throw Error("conector indisponível");
+    if (id === "Digio") return { id: "outro", connector: { name: "XP" } };
+    return { id, connector: { name: id + " (Open Finance)" } };
+  }
   if (u.pathname === "/accounts") {
     if (item === "Inter")
       return {
@@ -308,6 +314,10 @@ assert.equal(estado.lancamentos.length, 2);
 assert.equal(estado.settings.metaMes, 12345);
 assert.equal(estado.investimentos.length, 2);
 assert.equal(estado.investimentos[1].valor, 630.25);
+assert.equal(estado.investimentos[1].instituicaoPonte, "Itaú (Open Finance)");
+assert.equal(estado.cartoes[0].instituicaoPonte, "Inter (Open Finance)");
+assert.equal(estado.contas[0].instituicaoPonte, "Caixa (Open Finance)");
+assert.equal(estado.contas[3].instituicaoPonte, undefined);
 assert.equal(estado.cartoes.length, 1);
 const c = estado.cartoes[0];
 assert.deepEqual(
@@ -354,6 +364,13 @@ const falha = await puxar(
   agora,
 );
 assert.equal(falha.erros.length, 1);
+assert.equal(
+  registros.estado.investimentos[1].instituicaoPonte,
+  "Itaú (Open Finance)",
+);
+console.log(
+  "OK · conector Pluggy por item, identificação em três produtos, rejeição de outro item e preservação em falha",
+);
 assert.equal(registros.estado.contas[0].saldo, 350.21);
 console.log(
   "OK · ponte isolada · quatro bancos, tipos e finais, paginação, falha parcial, CAS, fatura, investimentos e exclusões",
@@ -361,3 +378,142 @@ console.log(
 console.log(
   "OK · H.Forte · só crédito efetivado, 04h, histórico, push por inscrição, expiração, nova tentativa e deduplicação",
 );
+
+{
+  const investimentos = [{ id: "1", name: "CDB", balance: 500 }];
+  function simular(nome, banco, produtos = investimentos, extra = {}) {
+    const estado = {
+        investimentos: [{ id: "manual", nome, banco, valor: 300, ...extra }],
+      },
+      erros = [];
+    aplicarCarteira(
+      estado,
+      { ...itens[0], contas: [], investimentos: produtos },
+      hoje,
+      erros,
+    );
+    return { lista: estado.investimentos, erros };
+  }
+  const distinto = simular("Caixa · CDB", "Inter");
+  assert.deepEqual(
+    distinto.lista.map((i) => [i.banco, i.valor]),
+    [
+      ["Inter", 300],
+      ["Caixa", 500],
+    ],
+  );
+  for (const [nome, banco] of [
+    ["CDB", "Caixa"],
+    ["Caixa · CDB", ""],
+  ]) {
+    const { lista } = simular(nome, banco);
+    assert.equal(lista.length, 1);
+    assert.equal(lista[0].valor, 500);
+    assert.equal(lista[0].id, "manual");
+  }
+  const removido = simular("Caixa · CDB", "", investimentos, {
+    semBancoManual: true,
+    bank: "Caixa",
+  });
+  assert.equal(removido.lista[0].valor, 300);
+  assert(!removido.lista[0].ponteId);
+  const legado = simular("CDB", "", investimentos, {
+    bank: { name: "Caixa" },
+    bankName: "Inter",
+  });
+  assert.deepEqual(
+    legado.lista.map((i) => i.valor),
+    [500],
+  );
+  const ambiguo = simular("CDB", "Caixa", [
+    ...investimentos,
+    { id: "2", name: "CDB", balance: 400 },
+  ]);
+  assert(ambiguo.erros.length);
+  assert.deepEqual(
+    ambiguo.lista.map((i) => i.valor),
+    [300],
+  );
+  console.log(
+    "OK · investimentos por instituição, vínculo único, legado e homônimos",
+  );
+}
+
+// Um rótulo antigo em ponte_itens não pode decidir o vínculo contra
+// o conector retornado pela Pluggy, nem após uma indisponibilidade.
+for (const [banco, instituicaoPonte, correto] of [
+  ["XP", "Caixa Econômica Federal", "Caixa"],
+  ["Caixa", "Banco XP S.A.", "XP Investimentos"],
+]) {
+  const estado = {
+    investimentos: [
+      { id: "outro", nome: "CDB", banco, valor: 1500 },
+      { id: "certo", nome: "CDB", banco: correto, valor: 100 },
+    ],
+    cartoes: [
+      { id: "cartao-outro", nome: "Gold", banco, final: "2345", fatura: 17 },
+    ],
+  };
+  const lote = {
+    user_id: "cliente",
+    item_id: "conector",
+    banco,
+    instituicaoPonte,
+    contas: [credito],
+    investimentos: [{ id: "reserva", name: "CDB", balance: 300 }],
+  };
+  const erros = [];
+  aplicarCarteira(estado, lote, hoje, erros);
+  assert.deepEqual(
+    estado.investimentos.map((i) => i.valor),
+    [1500, 300],
+  );
+  assert.equal(estado.investimentos[1].banco, correto);
+  assert.equal(estado.investimentos[0].ponteId, undefined);
+  assert.equal(estado.cartoes[0].fatura, 17);
+  assert.equal(estado.cartoes[1].banco, correto);
+  aplicarCarteira(
+    estado,
+    {
+      ...lote,
+      instituicaoPonte: undefined,
+      investimentos: [{ id: "reserva", name: "CDB", balance: 301 }],
+    },
+    hoje,
+    erros,
+  );
+  assert.deepEqual(
+    estado.investimentos.map((i) => i.valor),
+    [1500, 301],
+  );
+  assert.equal(estado.investimentos[1].banco, correto);
+  assert.deepEqual(erros, []);
+}
+console.log(
+  "OK · produto e cartão homônimos na XP e Caixa, rótulo divergente e conector indisponível",
+);
+{
+  const estado = {
+    investimentos: [{ id: "manual", nome: "Reserva · CDB XP", valor: 1520 }],
+  };
+  aplicarCarteira(
+    estado,
+    {
+      user_id: "cliente",
+      item_id: "xp",
+      banco: "XP",
+      contas: [],
+      investimentos: [{ id: "novo", name: "CDB XP", balance: 310 }],
+    },
+    hoje,
+    [],
+  );
+  assert.deepEqual(
+    estado.investimentos.map((i) => i.valor),
+    [1520, 310],
+  );
+  assert(!estado.investimentos[0].ponteId);
+  console.log(
+    "OK · o emissor no nome do produto não autoriza vínculo com o banco",
+  );
+}

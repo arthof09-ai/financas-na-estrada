@@ -1,5 +1,6 @@
 """Jornada isolada no Chromium. Nenhuma requisição sai do navegador."""
 from pathlib import Path
+from subprocess import check_output
 from datetime import datetime
 from urllib.parse import urlparse
 from shutil import which
@@ -13,8 +14,7 @@ def servir(r):
         return r.abort()
     arq = Path(urlparse(r.request.url).path[1:] or 'index.html')
     if not mini and str(arq)=="app.min.js":
-        return r.fulfill(content_type="application/javascript",body="\n;\n".join(
-            Path(k+".js").read_text() for k in ["app","sync","painel","demo","inicio"]))
+        return r.fulfill(content_type="application/javascript",body=check_output(["node","--input-type=module","-e","import {fontes} from './fontes.mjs';process.stdout.write(fontes())"]))
     if arq.is_file():
         return r.fulfill(path=arq)
     r.abort()

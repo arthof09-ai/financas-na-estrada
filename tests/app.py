@@ -140,6 +140,11 @@ with sync_playwright() as pw:
     assert ev("UI.dia")== "2025-08-09"
     assert ev("document.querySelector('header .logo').naturalWidth===192")
     assert ev("Object.keys(S.settings.fontes).length")==1
+    ev("irPara('contas')")
+    assert ev("""async()=>{const logos=[...document.querySelectorAll('#tela-contas img.banco')];
+        await Promise.all(logos.map(img=>img.decode()));
+        return logos.length>=3 && logos.every(img=>img.naturalWidth>0)}""")
+    print("OK · marcas da conta, cartão e investimento disponíveis offline")
     page.context.set_offline(False)
     ev("irPara('perfil')")
     click('[data-demo="2"]')

@@ -1,9 +1,14 @@
+import { bancoInformado, reconhecerBanco } from "../_shared/bancos.js";
 // Referência dos campos: Pluggy Account, CreditCardBills e Investment.
 // O vínculo inicial confirmado vale exclusivamente para o titular da carga.
 export const DONO = "b4f52139-f517-45dc-94e3-178194f5e2c1";
 export type Item = { user_id: string; item_id: string; banco: string };
 type Linha = Record<string, any>;
-export type Carteira = Item & { contas: Linha[]; investimentos: Linha[] };
+export type Carteira = Item & {
+  instituicaoPonte?: string;
+  contas: Linha[];
+  investimentos: Linha[];
+};
 const mapa: Record<string, { id: string; final?: string; tipo?: string }> = {
   caixa: { id: "carga0031", final: "36050", tipo: "SAVINGS_ACCOUNT" },
   inter: { id: "carga0032", final: "47265", tipo: "CHECKING_ACCOUNT" },
@@ -30,8 +35,16 @@ const data = (s: unknown) => {
     : null;
 };
 const brl = (moeda: string) => !moeda || moeda === "BRL";
-const mesmoBanco = (c: Linha, banco: string) =>
-  (" " + normal(c.banco || c.nome) + " ").includes(" " + banco + " ");
+// Mesma prioridade dos campos do formulário de Contas, inclusive ao remover
+// manualmente a instituição de um cadastro antigo.
+const bancoRemovido = (item: Linha) => item.banco === "" && item.semBancoManual;
+const mesmoBanco = (c: Linha, banco: string) => {
+  if (bancoRemovido(c)) return false;
+  const marca = reconhecerBanco(c);
+  if (marca.arquivo) return marca.arquivo === banco;
+  if (marca.nome) return normal(marca.nome) === banco;
+  return (" " + normal(c.nome) + " ").includes(" " + banco + " ");
+};
 const termina = (c: Linha, f: string) =>
   [c.number, c.bankData?.transferNumber].some((v) => digitos(v).endsWith(f));
 
@@ -72,7 +85,33 @@ export function aplicarCarteira(
   hoje: string,
   erros: string[],
 ) {
-  const banco = normal(lote.banco);
+  // A mesma identidade que aparece no app deve decidir o vínculo. Se o
+  // conector estiver indisponível, recuperar a origem de produtos deste lote.
+  const chaves = new Set([
+    ...lote.contas.map(
+      (c) => "pluggy-" + (c.type === "BANK" ? "contas-" : "cartoes-") + c.id,
+    ),
+    ...lote.investimentos.map((i) => "pluggy-investimentos-" + i.id),
+  ]);
+  const anteriores = new Set<string>();
+  if (!lote.instituicaoPonte) {
+    for (const grupo of ["contas", "cartoes", "investimentos"])
+      for (const x of estado[grupo] ?? [])
+        if (chaves.has(x.ponteId) && x.instituicaoPonte)
+          anteriores.add(x.instituicaoPonte);
+  }
+  if (anteriores.size > 1) {
+    erros.push(lote.banco + " · instituições divergentes no lote");
+    return;
+  }
+  const conector = lote.instituicaoPonte || [...anteriores][0];
+  const origemBanco = reconhecerBanco({ banco: conector || lote.banco });
+  const banco = origemBanco.arquivo || normal(origemBanco.nome);
+  const nomeBanco = origemBanco.nome;
+  if (!banco) {
+    erros.push("Instituição não identificada");
+    return;
+  }
   const aviso = (msg: string) => erros.push(lote.banco + " · " + msg);
   const apagados = new Set(estado.apagados ?? []);
   const vinculo =
@@ -114,6 +153,15 @@ export function aplicarCarteira(
     const registro = opcoes[0] ?? { id: fixo ?? chave, nome };
     if (apagados.has(registro.id)) return;
     if (
+      fixo &&
+      registro.id === fixo &&
+      bancoInformado(registro) &&
+      !mesmoBanco(registro, banco)
+    ) {
+      aviso("instituição divergente no vínculo confirmado");
+      return;
+    }
+    if (
       grupo === "contas" &&
       vinculo &&
       registro.id === vinculo.id &&
@@ -138,7 +186,8 @@ export function aplicarCarteira(
     if (!opcoes.length) lista.push(registro);
     Object.assign(registro, campos, {
       ponteId: chave,
-      banco: lote.banco,
+      banco: nomeBanco,
+      ...(conector ? { instituicaoPonte: conector } : {}),
       atualizadoEm: hoje,
     });
   }
@@ -174,7 +223,7 @@ export function aplicarCarteira(
         "contas",
         c,
         { saldo: reais(c.balance), ...(final ? { final } : {}) },
-        lote.banco + (final ? " · " + final : ""),
+        nomeBanco + (final ? " · " + final : ""),
         conhecidos,
         principal && principais.length === 1 ? vinculo?.id : undefined,
       );
@@ -193,9 +242,24 @@ export function aplicarCarteira(
         "cartoes",
         c,
         campos,
-        lote.banco + " " + (c.creditData?.brand || "Crédito"),
+        nomeBanco + " " + (c.creditData?.brand || "Crédito"),
         opcoes,
       );
+    }
+  }
+  // Só associar um cadastro manual pelo produto quando for inequívoco nos
+  // dois lados. Um nome antigo nunca substitui a instituição informada.
+  const produtos = new Map<string, number>();
+  const produto = (i: Linha) => normal(i.name || i.type || "Investimento");
+  for (const i of lote.investimentos) {
+    if (
+      i.id &&
+      brl(i.currencyCode) &&
+      i.status !== "PENDING" &&
+      i.status !== "TOTAL_WITHDRAWAL"
+    ) {
+      const chave = produto(i);
+      produtos.set(chave, (produtos.get(chave) ?? 0) + 1);
     }
   }
   for (const i of lote.investimentos) {
@@ -205,17 +269,36 @@ export function aplicarCarteira(
       aviso("investimento sem saldo");
       continue;
     }
-    const nome = lote.banco + " · " + (i.name || i.type || "Investimento");
-    const candidatos = (estado.investimentos ?? []).filter(
-      (x: Linha) => !x.ponteId && normal(x.nome) === normal(nome),
+    const nome = nomeBanco + " · " + (i.name || i.type || "Investimento");
+    const lista = estado.investimentos ?? [];
+    const chave = "pluggy-investimentos-" + i.id;
+    const ligado = lista.some(
+      (x: Linha) => x.ponteId === chave || x.id === chave,
     );
-    if (
-      encerrado &&
-      !estado.investimentos?.some(
-        (x: Linha) => x.ponteId === "pluggy-investimentos-" + i.id,
-      )
-    )
+    if (encerrado && !ligado) continue;
+    const candidatos = ligado
+      ? []
+      : lista.filter((x: Linha) => {
+          if (x.ponteId || String(x.id).startsWith("pluggy-investimentos-"))
+            return false;
+          if (bancoRemovido(x)) return false;
+          const instituicao = bancoInformado(x);
+          if (instituicao && !mesmoBanco(x, banco)) return false;
+          // O emissor citado no produto não identifica o banco de custódia.
+          const [prefixo, ...titulo] = String(x.nome).split(" · ");
+          return (
+            normal(x.nome) === normal(nome) ||
+            (titulo.length &&
+              mesmoBanco({ banco: prefixo }, banco) &&
+              i.name &&
+              normal(titulo.join(" · ")) === produto(i)) ||
+            (instituicao && i.name && normal(x.nome) === produto(i))
+          );
+        });
+    if (candidatos.length && (produtos.get(produto(i)) ?? 0) > 1) {
+      aviso("mais de um investimento com o mesmo nome");
       continue;
+    }
     atualizar(
       "investimentos",
       i,

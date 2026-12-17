@@ -1,0 +1,96 @@
+
+> test
+> npm run build && python tests/app.py && python tests/sync.py && python tests/sync.py --min && node tests/banco.mjs && node tests/ponte6.mjs && python tests/revisao6.py && python tests/revisao6.py --min && python tests/revisao7.py && python tests/revisao7.py --min && python tests/revisao8.py && python tests/revisao8.py --min && python tests/demo.py
+
+
+> build
+> node build.mjs
+
+OK · SDK minificado servido localmente
+OK · HTTP app.min.js 156288 bytes · SHA256 b3005a6e81a7d28415bb73091ba0b4b61b9f121ed6bb95e6ca09b3179fa7f786
+PWA instalado · ícones e abertura OK
+Fontes, lançamento conjunto, ajuste, banco, Pix e produto OK
+OK · marcas da conta, cartão e investimento disponíveis offline
+OK · dias acima de R$ 100 · 8,86 / 100 / 100,01 / soma acima / soma exata · meta, calendário, folga e 260 → 243 sintético
+OK · interrupção por saldo, meia-noite, defesa dos recordes e ações dos estados vazios
+OK · ajustes, catálogo, horas, mês híbrido e taxas da semana e do ano
+Planos, calendário, parcelas, PWA offline e isolamento dos perfis OK
+Fusão, conflito e exclusão OK
+Tempos de montagem em ms {'500': 3, '5000': 11, '20000': 15}
+Virada às 04h OK
+OK · sincronização com os fontes
+OK · normalização de três perfis legados e isolamento de registros inválidos
+OK · RPC ausente, erro de permissão e retomada de confirmação
+OK · migração automática de lançamento pendente e lugar, sem compartilhamento
+OK · cópia ilegível preservada e migração sem sessão após identificar a conta
+OK · cópia 40 corrompida, download, isolamento, base danificada e valores pt-BR
+OK · calendário e chaves auxiliares inválidas, pendência de outra aba
+OK · dois aparelhos, mesmo Pix integral, divisão parcial, venda e lançamento independente
+OK · entrada do build 39, leitura e escrita recusadas, corrida, conflito e segunda conta
+OK · sincronização com app.min.js intacto · SHA256 b3005a6e81a7d28415bb73091ba0b4b61b9f121ed6bb95e6ca09b3179fa7f786
+OK · normalização de três perfis legados e isolamento de registros inválidos
+OK · RPC ausente, erro de permissão e retomada de confirmação
+OK · migração automática de lançamento pendente e lugar, sem compartilhamento
+OK · cópia ilegível preservada e migração sem sessão após identificar a conta
+OK · cópia 40 corrompida, download, isolamento, base danificada e valores pt-BR
+OK · calendário e chaves auxiliares inválidas, pendência de outra aba
+OK · dois aparelhos, mesmo Pix integral, divisão parcial, venda e lançamento independente
+OK · entrada do build 39, leitura e escrita recusadas, corrida, conflito e segunda conta
+OK · remoções dos mapas, chaves antigas e ajuste sem ganho no dia
+OK · RLS, confirmação repetida, data, guardião, fonte e resumo restrito
+OK · 8 jornadas em dono_resumo e dono_resumo_v40 · corte estrito, gastos, ajustes e pendentes
+OK · conector Pluggy por item, identificação em três produtos, rejeição de outro item e preservação em falha
+OK · ponte isolada · quatro bancos, tipos e finais, paginação, falha parcial, CAS, fatura, investimentos e exclusões
+OK · H.Forte · só crédito efetivado, 04h, histórico, push por inscrição, expiração, nova tentativa e deduplicação
+OK · investimentos por instituição, vínculo único, legado e homônimos
+OK · produto e cartão homônimos na XP e Caixa, rótulo divergente e conector indisponível
+OK · o emissor no nome do produto não autoriza vínculo com o banco
+Revisão 6 · fontes
+OK · arte 02, ícones, calendário, voltar em camadas e retorno em um toque às 03:59:59 e 04:00
+OK · Pix à esquerda e selecionado nos dois formulários, Dinheiro, venda aguardando e confirmada
+OK · guias, aviso H.Forte persistente e reconhecimento sem conciliação
+OK · dia, semana e mês independentes, atrasos, folgas, ajuste, extra, fronteiras e fatura
+OK · histórico separado por perfil
+Revisão 6 · minificado
+OK · arte 02, ícones, calendário, voltar em camadas e retorno em um toque às 03:59:59 e 04:00
+OK · Pix à esquerda e selecionado nos dois formulários, Dinheiro, venda aguardando e confirmada
+OK · guias, aviso H.Forte persistente e reconhecimento sem conciliação
+OK · dia, semana e mês independentes, atrasos, folgas, ajuste, extra, fronteiras e fatura
+OK · histórico separado por perfil
+Revisão 7 · fontes
+OK · duas colunas com 4, 5 e 6 fontes mais Gastos, nomes longos e Gastos no fim em 6 larguras
+OK · menos lança gasto no dia exibido, altera saída e sobra, preserva ganhos
+OK · logos, origem explícita e legada, edição, persistência, banco conectado e limites
+OK · média na virada do mês, regra estrita em centavos, pendências, ajuste, gasto e divisor zero
+Revisão 7 · minificado
+OK · duas colunas com 4, 5 e 6 fontes mais Gastos, nomes longos e Gastos no fim em 6 larguras
+OK · menos lança gasto no dia exibido, altera saída e sobra, preserva ganhos
+OK · logos, origem explícita e legada, edição, persistência, banco conectado e limites
+OK · média na virada do mês, regra estrita em centavos, pendências, ajuste, gasto e divisor zero
+Revisão 8 · fontes
+OK · 3 rendas + Gastos em uma coluna, 4 rendas + Gastos em duas, nos dois sentidos
+OK · minimês sem dias soltos, subtotais, abrir/trocar/fechar semana, km, horas, Hoje, retorno e contadores
+OK · carteira, limites, mínimo zero, atalhos, inclusão, edição, pagamentos e títulos longos
+OK · 48 marcas locais, 32 grupos por clientes, COMPE, ISPB, conector, XP e Caixa com títulos trocados
+Revisão 8 · minificado
+OK · 3 rendas + Gastos em uma coluna, 4 rendas + Gastos em duas, nos dois sentidos
+OK · minimês sem dias soltos, subtotais, abrir/trocar/fechar semana, km, horas, Hoje, retorno e contadores
+OK · carteira, limites, mínimo zero, atalhos, inclusão, edição, pagamentos e títulos longos
+OK · 48 marcas locais, 32 grupos por clientes, COMPE, ISPB, conector, XP e Caixa com títulos trocados
+OK · demonstração isolada sem SDK no HTML, cache ou arquivos
+OK · HTTP app.min.js 155884 bytes · SHA256 89474027dc10afbb7310074d456dd7e176ba9dc40390fc640e833fd05e87149a
+PWA instalado · ícones e abertura OK
+Fontes, lançamento conjunto, ajuste, banco, Pix e produto OK
+OK · marcas da conta, cartão e investimento disponíveis offline
+OK · dias acima de R$ 100 · 8,86 / 100 / 100,01 / soma acima / soma exata · meta, calendário, folga e 260 → 243 sintético
+OK · interrupção por saldo, meia-noite, defesa dos recordes e ações dos estados vazios
+OK · ajustes, catálogo, horas, mês híbrido e taxas da semana e do ano
+Planos, calendário, parcelas, PWA offline e isolamento dos perfis OK
+Fusão, conflito e exclusão OK
+Tempos de montagem em ms {'500': 3, '5000': 9, '20000': 17}
+Virada às 04h OK
+Código de saída 0
+
+> deno check --cached-only --no-lock --node-modules-dir=none supabase/functions/puxar-banco/index.ts
+Check supabase/functions/puxar-banco/index.ts
+Código de saída 0

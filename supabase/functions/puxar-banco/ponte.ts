@@ -107,6 +107,21 @@ export async function puxar(
   const erros: string[] = [];
   for (const item of itens) {
     const lote: Carteira = { ...item, contas: [], investimentos: [] };
+    // O conector identifica a instituição. O nome do produto pode conter
+    // outra marca (por exemplo, o emissor de um título). Só usar metadados
+    // do próprio item e não interromper saldos e movimentos se faltarem.
+    try {
+      const vinculo = await get("/items/" + encodeURIComponent(item.item_id));
+      const nome = vinculo?.connector?.name;
+      if (
+        vinculo?.id === item.item_id &&
+        typeof nome === "string" &&
+        nome.trim()
+      )
+        lote.instituicaoPonte = nome.trim();
+    } catch {
+      // Manter o último conector verificado ou usar o banco cadastrado.
+    }
     const avisos: Aviso[] = [];
     const erro = (e: unknown) =>
       erros.push(

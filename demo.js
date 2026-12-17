@@ -6,7 +6,11 @@ function criarDemo() {
     mes = mesDe(dia);
   const st = S.settings;
   st.metaMes = [12000, 9600, 7200][perfilDemo];
-  st.ativas = { f99: perfilDemo !== 2, pirulito: false, outros: false };
+  st.ativas = {
+    f99: perfilDemo !== 2,
+    pirulito: false,
+    outros: perfilDemo === 0,
+  };
   st.produtoAtivo = perfilDemo === 0;
   st.custoBolo = 4;
   if (perfilDemo === 1)
@@ -77,6 +81,7 @@ function criarDemo() {
   S.cartoes.push({
     id: uid(),
     nome: "Cartão principal",
+    banco: "Itaú",
     final: "1240",
     vencDia: d,
     fatura: 852.34,
@@ -85,12 +90,14 @@ function criarDemo() {
   S.contas.push({
     id: uid(),
     nome: "Conta corrente",
+    banco: "Inter",
     saldo: 2860.52,
     atualizadoEm: dia,
   });
   S.investimentos.push({
     id: uid(),
     nome: "Reserva",
+    banco: "Caixa",
     valor: 4500,
     atualizadoEm: dia,
   });

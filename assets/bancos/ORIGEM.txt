@@ -1,0 +1,103 @@
+Marcas dos respectivos titulares, para identificação, sem afiliação ou endosso.
+Catálogo logos-bancos-br 0.8.6. As licenças dos catálogos não se estendem às marcas.
+
+caixa.png · Caixa · 00360305 · https://consentimento.openbanking.caixa.gov.br/assets/images/logomarca_caixa.svg
+inter.png · Inter · 00416968 · https://marketing.bancointer.com.br/arquivos/images/app-icon.svg
+itau.png · Itaú · 60701190 · https://www.itau.com.br/media/dam/m/4ee2c952e1fa91a2/original/Novo_itau.svg
+digio.png · Digio · 27098060 · https://static.digio.com.br/media/logo_81e95ae2ab.svg
+nubank.png · Nubank · 18236120 · https://nuapp.nubank.com.br/open-banking/logo.svg
+bb.png · Banco do Brasil · 00000000 · https://www.bb.com.br/docs/pub/inst/img/LogoBB.svg
+santander.png · Santander · 90400888 · https://cms.santander.com.br/sites/WPS/imagem/santander_chama/23-10-31_194829_P_santander_chama.svg
+bradesco.png · Bradesco · 60746948 · https://banco.bradesco/open-finance/logo/icones_vetorial-pf.svg
+c6.png · C6 Bank · 31872495 · https://cdn.c6bank.com.br/open-banking/c6bank-logo.svg
+xp.png · XP Investimentos · 02332886 · https://openbanking-redirect.xpi.com.br/assets/xpi.svg
+picpay.png · PicPay · 22896431 · https://picpay.s3.sa-east-1.amazonaws.com/openbanking/picpay-logo-icon-pf.svg
+btg.png · BTG Pactual · 30306294 · https://banking-public-prd.s3.sa-east-1.amazonaws.com/open-finance/logo/btginvestimentos/btginvestimentos.svg
+pagbank.png · PagBank · 08561701 · https://openfinance.api.pagseguro.uol.com.br/img/logo_pagbank.svg
+mercadopago.png · Mercado Pago · 10573521 · https://http2.mlstatic.com/open-banking/assets/logo.svg
+neon.png · Neon · 20855875 · https://opbk-brasil.s3.sa-east-1.amazonaws.com/neon/logo.svg
+sicredi.png · Sicredi · 01181521 · https://www.sicredi.com.br/openbanking/app/assets/images/shared/logo/logo_sicredi_512.svg
+sicoob.png · Sicoob · 02038232 · https://sicoob-openbanking.s3.sa-east-1.amazonaws.com/icone-sicoob.svg
+pan.png · Banco Pan · 59285411 · https://www.bancopan.com.br/content/dam/documentos/outros-produtos/open-banking/logo_pan_openbanking.svg
+safra.png · Safra · 58160789 · https://www.safra.com.br/shared/assets/img/safra-of.svg
+bv.png · BV · 01858774 · https://www.bv.com.br/ng15-open-base-recepcao-jornada/assets/images/logo-bv.svg
+bnb.png · Banco do Nordeste · 07237373 · https://consentimento.openfinance.bnb.gov.br/logo_bnb.svg
+99pay.png · 99Pay · 24313102 · https://s3-us01.didiglobal.com/silver-bullet-img/2024-12-10/m3zOgV/openfinance.svg
+bmg.png · BMG · 61186680 · https://www.bancobmg.com.br/data/files/8C/A2/7F/0A/FBA318104A94D208970BE9C2/bmg_open_finance.svg
+carrefour.png · Banco Carrefour · 08357240 · https://github.com/henriquezolini/react-bancos/blob/03a805042d7f6931b95f717bbcdfbb75d5ec1d0b/icons/carrefour.svg
+nuinvest.png · Nu Investimentos · 62169875 · https://nuapp.nubank.com.br/open-banking/logo.svg
+genial.png · Genial · 45246410 · https://media-genial-cms.genialinvestimentos.com.br/wp-content/uploads/2021/08/20161050/logo-genial.svg
+infinitepay.png · InfinitePay · 18189547 · https://auth.infinitepay.io/images/logo.svg
+recargapay.png · RecargaPay · 11275560 · https://cnt.recarga.com/assets/open-finance/recargapay-color.svg
+maree.png · Maree · 38372267 · https://deo.shopeemobile.com/shopee/shopee-shopeepayfe-live-id/homepage/common/ic_maree_logo_svg.svg
+stone.png · Stone · 16501555 · https://public-assets.stone.com.br/openfinance/stone-logo.svg
+dock.png · Dock · 13370835 · https://github.com/henriquezolini/react-bancos/blob/03a805042d7f6931b95f717bbcdfbb75d5ec1d0b/icons/dock.svg
+celcoin.png · Celcoin · 13935893 · https://www.celcoin.com.br/wp-content/uploads/2026/02/avatars-1.svg
+midway.png · Midway · 09464032 · https://openfinance.midway.com.br/midway.svg
+mercantil.png · Mercantil · 17184037 · https://www.bancomercantil.com.br/imagens/openbanking/mercantil.svg
+brb.png · BRB · 00000208 · https://novo.brb.com.br/wp-content/uploads/2025/07/brb-preto-1.svg
+agibank.png · Agibank · 10664513 · https://agibank.com.br/logo.svg
+crefisa.png · Crefisa · 61033106 · https://www.crefisa.com.br/wp-content/uploads/2019/05/Logo.svg
+banrisul.png · Banrisul · 92702067 · https://banrisul.com.br/bob/data/Simbolo-Banrisul.svg
+original.png · Banco Original · 92894922 · https://www.original.com.br/src/img/ico-original-green.svg
+cora.png · Cora · 37880206 · https://corastatic.com/openbank/img/logo-cora.svg
+sofisa.png · Sofisa · 60889128 · https://www.sofisa.com.br/openbanking/logo_sofisa.svg
+daycoval.png · Daycoval · 62232889 · https://ri.daycoval.com.br/Content/images/empresas/logo-D.svg
+cresol.png · Cresol · 10398952 · https://cresol.com.br/util/cresol-logo-obk.svg
+unicred.png · Unicred · 00315557 · https://unicred.com.br/site/logo_unicred_vertical-margem90px.svg
+banestes.png · Banestes · 28127603 · https://cdn.banestes.b.br/openbanking/img/logo_centralizada.svg
+amazonia.png · Banco da Amazônia · 04902979 · https://d1rb2uej4kk1a4.cloudfront.net/bancoamazonia/Logo_SVG_2025_06db299653.svg
+bradescard.png · Bradescard · 04184779 · https://banco.bradesco/open-finance/logo/icones_vetorial-pf.svg
+realize.png · Realize · 27351731 · https://http-oof-realize.s3.sa-east-1.amazonaws.com/Logo_Realize_512x512.svg
+
+MIT License
+
+Copyright (c) 2026 Rafael Matos
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+react-bancos (Carrefour e Dock, convertidos de SVG para PNG)
+MIT License
+
+Copyright (c) 2026 Henrique Zolini
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+Nota sobre marcas: os logotipos dos bancos incluídos neste repositório são
+marcas registradas de seus respectivos titulares e são disponibilizados
+exclusivamente para fins de identificação das instituições. A licença MIT
+acima aplica-se ao código deste projeto, não às marcas de terceiros.

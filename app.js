@@ -641,13 +641,15 @@ function importarJSON(obj) {
   for (const b of obj.bankAccounts || [])
     N.contas.push({
       id: uid(),
-      nome: (b.bank || "") + (b.label ? " · " + b.label : ""),
+      banco: bancoInformado(b),
+      nome: bancoInformado(b) + (b.label ? " · " + b.label : ""),
       saldo: b.balance ?? 0,
       atualizadoEm: b.updatedAt || "",
     });
   for (const c of obj.creditCards || [])
     N.cartoes.push({
       id: uid(),
+      banco: bancoInformado(c),
       nome: c.name || "Cartão",
       final: c.last4 || "",
       vencDia: +c.dueDay || 1,
@@ -672,6 +674,7 @@ function importarJSON(obj) {
   for (const i of obj.investments || [])
     N.investimentos.push({
       id: uid(),
+      banco: bancoInformado(i),
       nome: i.name || "Investimento",
       valor: i.amount ?? 0,
       atualizadoEm: i.updatedAt || "",
@@ -1377,124 +1380,167 @@ function textoVencimento(v) {
     return `Vence em ${v.dias} dias (${dataCurta(v.due)})${parc}`;
   return `Vence ${dataCurta(v.due)} (faltam ${v.dias} dias)${parc}`;
 }
+function identidadeBanco(item) {
+  const { nome, arquivo } = reconhecerBanco(item);
+  const iniciais = nome
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join("")
+    .toUpperCase();
+  return {
+    nome,
+    arquivo,
+    icone: arquivo
+      ? `<img class="marca banco" src="assets/bancos/${arquivo}.png" alt="">`
+      : `<span class="marca banco" aria-hidden="true">${iniciais ? esc(iniciais) : ic("landmark")}</span>`,
+  };
+}
+function campoBanco(c) {
+  const banco = bancoInformado(c);
+  return `<div class="campo"><label for="fBanco">Instituição${c.ponteId && banco ? " · banco conectado" : ""}</label>
+    <input id="fBanco" type="text" maxlength="80" list="bancos" value="${esc(banco)}" placeholder="Digite ou escolha o banco" ${c.ponteId && banco ? "readonly" : ""}>
+    <datalist id="bancos">${marcasBancarias.map(([, nome]) => `<option value="${esc(nome)}"></option>`).join("")}</datalist></div>`;
+}
+function edicaoBanco(c) {
+  const banco = $("#fBanco").value.trim();
+  return (c.ponteId && bancoInformado(c)) || banco === bancoInformado(c)
+    ? {}
+    : { banco, semBancoManual: !banco };
+}
+// Editar identificação não confirma que o saldo antigo ainda é o de hoje.
+// Salvar o formulário manual sem mudanças continua a reconfirmar o valor.
+function dataDoValor(c, nome, antes, depois) {
+  if (
+    antes === depois &&
+    (c.ponteId ||
+      nome !== c.nome ||
+      $("#fBanco").value.trim() !== bancoInformado(c))
+  )
+    return {};
+  return { atualizadoEm: hojeISO() };
+}
+function cabecalhoBanco(c, produto) {
+  // Em "Reserva · CDB XP", XP pode ser o emissor, não a corretora.
+  const origem =
+    produto === "Produto" && !bancoInformado(c)
+      ? { ...c, nome: String(c.nome || "").split(" · ")[0] }
+      : c;
+  const { nome, icone } = identidadeBanco(origem);
+  const detalhe = c.nome !== nome ? esc(c.nome) : "";
+  const descricao =
+    detalhe && produto !== "Produto"
+      ? detalhe
+      : produto + (detalhe ? " · " + detalhe : "");
+  return `<span class="identidade">${icone}<span class="dados-banco">
+    <span class="instituicao">${esc(nome) || (produto === "Cartão" ? "Instituição não informada" : "Informar instituição")}</span>
+    <small>${descricao}${produto === "Cartão" && c.final ? " · final " + esc(c.final) : ""}</small>
+  </span></span>`;
+}
+function linhaPatrimonio(c, tipo) {
+  const inv = tipo === "inv",
+    valor = inv ? c.valor : c.saldo;
+  return `<button type="button" class="patrimonio" data-${tipo}="${esc(c.id)}">
+   ${cabecalhoBanco(c, inv ? "Produto" : "Conta")}
+   <b class="${valor < 0 ? "valor-neg" : "valor-pos"}">${fmt(valor)}</b>
+   <span class="rodape-banco"><small>${c.atualizadoEm ? "Atualizado em " + esc(dataCurta(c.atualizadoEm)) : "Sem data"}</small>${ic("pencil", 15)}</span>
+  </button>`;
+}
+function acoesCobranca(c, v, cartao) {
+  const tipo = cartao ? "cartao" : "comp";
+  const semPagamento = cartao ? v.semCobranca : v.futura;
+  return `<span class="acoes-cartao">
+    <button class="link" data-edit-${tipo}="${esc(c.id)}">${ic("pencil", 15)} Editar</button>
+    ${v.pago || semPagamento ? "" : `<button class="btn peq" data-paga-${tipo}="${esc(c.id)}">${ic("circle-check", 16)} Marcar como ${!cartao && c.tipo === "receita" ? "recebido" : "paga"}</button>`}
+  </span>`;
+}
+function cartaoCredito(c, hoje) {
+  const v = vencimentoCartao(c, hoje);
+  const info = [
+    ["limite", "Limite"],
+    ["limiteDisponivel", "Disponível"],
+    ["minimo", "Mínimo"],
+  ].filter(([k]) => Number.isFinite(c[k]));
+  return `<article class="cartao-banco">
+    <div class="plastico">
+     ${cabecalhoBanco(c, "Cartão")}
+     <div class="fatura"><span>Fatura</span><b>${fmt(c.fatura)}</b></div>
+     <div class="situacao ${v.pago ? "paga" : v.estado}">${ic(v.pago ? "circle-check" : "calendar-days", 16)}<span>${textoVencimento(v)}${v.semCobranca && diaValido(c.vencimento) ? " · Vencimento " + dataCurta(c.vencimento) : ""}</span></div>
+    </div>
+    ${info.length ? `<div class="limites">${info.map(([k, t]) => `<div><small>${t}</small><b>${fmt(c[k])}</b></div>`).join("")}</div>` : ""}
+    ${c.atualizadoEm ? `<small class="atualizacao">Atualizado em ${esc(dataCurta(c.atualizadoEm))}</small>` : ""}
+    ${acoesCobranca(c, v, true)}
+  </article>`;
+}
+function linhaFixa(c, hoje) {
+  const v = vencimentoCompromisso(c, hoje);
+  return `<article class="fixa">
+   <div class="prazo ${v.pago ? "paga" : v.estado}"><small>Dia</small><b>${pad(c.vencDia)}</b></div>
+   <div><strong>${esc(c.nome)}</strong><small>${c.tipo === "receita" ? "Receita" : "Despesa"} mensal</small></div>
+   <b class="${c.tipo === "receita" ? "valor-pos" : ""}">${fmt(c.valor)}</b>
+   <small class="estado-fixa">${textoVencimento(v)}</small>
+   ${acoesCobranca(c, v, false)}</article>`;
+}
+function atalhos(secoes) {
+  return `<div class="atalhos-tela">${secoes.map(([id, icone, nome]) => `<button type="button" data-atalho="${id}">${ic(icone, 19)}${nome}</button>`).join("")}</div>`;
+}
+function ligarAtalhos(el) {
+  $$("[data-atalho]", el).forEach(
+    (b) =>
+      (b.onclick = () => {
+        const alvo = $("#" + b.dataset.atalho, el);
+        alvo.tabIndex = -1;
+        alvo.focus({ preventScroll: true });
+        alvo.scrollIntoView({ block: "start" });
+      }),
+  );
+}
 function renderContas() {
   const hoje = hojeISO();
   const tFixas = totaisFixas(S.compromissos, hoje);
   const totContas = r2(S.contas.reduce((a, c) => a + (+c.saldo || 0), 0));
   const totInv = r2(S.investimentos.reduce((a, c) => a + (+c.valor || 0), 0));
-  $("#tela-contas").innerHTML = `
-  <div class="grupo">
-    <h2>${ic("wallet")} Carteira total</h2>
-    <div class="grande">${fmt(totContas + totInv)}</div>
-    <div class="linha"><span>Nas contas</span><b>${fmt(totContas)}</b></div>
-    <div class="linha"><span>Investimentos</span><b>${fmt(totInv)}</b></div>
+  const total = r2(totContas + totInv);
+  const percentual =
+    total > 0 && totContas >= 0 && totInv >= 0
+      ? (100 * totContas) / total
+      : null;
+  const el = $("#tela-contas");
+  el.innerHTML = `
+  <div class="carteira-capa">
+    <div class="soma-carteira"><div><h2>${ic("wallet")} Carteira total</h2><strong>${fmt(total)}</strong></div>
+    ${percentual !== null ? `<span class="anel-carteira" aria-hidden="true" style="--contas:${percentual}%">${ic("wallet", 22)}</span>` : ""}</div>
+    <div class="composicao"><span>Nas contas<b>${fmt(totContas)}</b></span><span>Investimentos<b>${fmt(totInv)}</b></span></div>
   </div>
-  <div class="grupo">
-    <h2>${ic("landmark")} Contas e saldos <span class="acao"><button class="btn peq" id="addConta">+ Conta</button></span></h2>
-    ${
-      S.contas.length
-        ? S.contas
-            .map(
-              (c) => `<div class="linha tocavel" data-conta="${c.id}">
-      <span>${esc(c.nome)}${c.atualizadoEm ? `<br><span class="pequeno">atualizado em ${dataCurta(c.atualizadoEm)}</span>` : ""}</span>
-      <span class="valor-pos">${fmt(c.saldo)}</span></div>`,
-            )
-            .join("")
-        : estadoInicial(
-            "landmark",
-            "Onde está seu dinheiro?",
-            "Adicione a primeira conta com o saldo de hoje.",
-            "Cadastrar conta",
-            `data-acionar="addConta"`,
-          )
-    }
-    ${S.contas.length ? '<div class="pequeno">Toque numa conta para atualizar o saldo.</div>' : ""}
+  ${atalhos([
+    ["carteira-saldos", "landmark", "Saldos"],
+    ["carteira-invest", "trending-up", "Aplicações"],
+    ["carteira-cartoes", "credit-card", "Cartões"],
+    ["carteira-fixas", "calendar-days", "Fixas"],
+  ])}
+  <div class="painel-contas">
+  <div class="coluna">
+  <section class="grupo" id="carteira-saldos">
+   <h2>${ic("landmark")} Contas e saldos<button class="link acao" id="addConta">+ Conta</button></h2>
+   ${S.contas.length ? `<div class="ativos">${S.contas.map((c) => linhaPatrimonio(c, "conta")).join("")}</div><small class="instrucao">Toque numa conta para atualizar o saldo.</small>` : estadoInicial("landmark", "Onde está seu dinheiro?", "Adicione a primeira conta com o saldo de hoje.", "Cadastrar conta", 'data-acionar="addConta"')}
+  </section>
+  <section class="grupo" id="carteira-invest">
+   <h2>${ic("trending-up")} Investimentos<button class="link acao" id="addInv">+ Investimento</button></h2>
+   ${S.investimentos.length ? `<div class="ativos">${S.investimentos.map((c) => linhaPatrimonio(c, "inv")).join("")}</div>` : estadoInicial("trending-up", "Sua primeira reserva", "Registre o valor que já tem aplicado.", "Adicionar investimento", 'data-acionar="addInv"')}
+  </section>
   </div>
-  <div class="grupo">
-    <h2>${ic("credit-card")} Cartões <span class="acao"><button class="btn peq" id="addCartao">+ Cartão</button></span></h2>
-    ${
-      S.cartoes.length
-        ? S.cartoes
-            .map((c) => {
-              const v = vencimentoCartao(c, hoje);
-
-              return `
-      <div class="linha"><span><b>${esc(c.nome)}</b>${c.final ? " final " + esc(c.final) : ""}<br>
-      <span class="pequeno">${textoVencimento(v)} · fatura ${fmt(c.fatura)}</span>
-      ${
-        c.ponteId
-          ? `<small>Atualizado em ${dataCurta(c.atualizadoEm)}${[
-              ["limite", "Limite"],
-              ["limiteDisponivel", "Disponível"],
-              ["minimo", "Mínimo"],
-            ]
-              .map(([k, t]) =>
-                Number.isFinite(c[k]) ? " · " + t + " " + fmt(c[k]) : "",
-              )
-              .join("")}</small>`
-          : ""
-      }</span>
-      <span style="display:flex;gap:6px">
-        ${v.pago || v.semCobranca ? "" : `<button class="btn peq" data-paga-cartao="${c.id}">Marcar como paga</button>`}
-        <button class="btn peq sec" data-edit-cartao="${c.id}">Editar</button></span></div>`;
-            })
-            .join("")
-        : estadoInicial(
-            "credit-card",
-            "Nenhum cartão",
-            "Acompanhe a fatura e receba avisos antes do vencimento.",
-            "Cadastrar cartão",
-            `data-acionar="addCartao"`,
-          )
-    }
-  </div>
-  <div class="grupo">
-    <h2>${ic("trending-up")} Investimentos <span class="acao"><button class="btn peq" id="addInv">+ Investimento</button></span></h2>
-    ${
-      S.investimentos.length
-        ? S.investimentos
-            .map(
-              (i) => `<div class="linha tocavel" data-inv="${i.id}">
-      <span>${esc(i.nome)}${i.atualizadoEm ? `<br><span class="pequeno">atualizado em ${dataCurta(i.atualizadoEm)}</span>` : ""}</span>
-      <span class="valor-pos">${fmt(i.valor)}</span></div>`,
-            )
-            .join("")
-        : estadoInicial(
-            "trending-up",
-            "Sua primeira reserva",
-            "Registre o valor que já tem aplicado.",
-            "Adicionar investimento",
-            `data-acionar="addInv"`,
-          )
-    }
-  </div>
-  <div class="grupo">
-    <h2>${ic("calendar-days")} Contas fixas do mês <span class="acao"><button class="btn peq" id="addComp">+ Conta fixa</button></span></h2>
-    ${S.compromissos.length ? `<div class="linha"><span><b>Total das suas contas fixas</b></span><b>${fmt(tFixas.atual)} por mês</b></div>${tFixas.futuras.length ? `<div class="pequeno">Com as que ainda vão começar (${tFixas.futuras.map(esc).join(", ")}): <b>${fmt(tFixas.comFuturas)} por mês</b>.</div>` : ""}` : ""}
-    ${
-      S.compromissos.length
-        ? S.compromissos
-            .map((c) => {
-              const v = vencimentoCompromisso(c, hoje);
-
-              return `
-      <div class="linha"><span><b>${esc(c.nome)}</b> · ${fmt(c.valor)} · todo dia ${c.vencDia}<br>
-      <span class="pequeno">${textoVencimento(v)}</span></span>
-      <span style="display:flex;gap:6px">
-        ${v.pago || v.futura ? "" : `<button class="btn peq" data-paga-comp="${c.id}">Marcar como ${c.tipo === "receita" ? "recebido" : "paga"}</button>`}
-        <button class="btn peq sec" data-edit-comp="${c.id}">Editar</button></span></div>`;
-            })
-            .join("")
-        : estadoInicial(
-            "calendar-days",
-            "Sem compromissos fixos",
-            "Inclua despesas, recebimentos mensais ou parcelas.",
-            "Adicionar conta fixa",
-            `data-acionar="addComp"`,
-          )
-    }
-    <div class="pequeno">Os avisos começam até <b>5 dias antes</b> do vencimento, dentro do ciclo atual. Os cartões avisam do mesmo jeito.</div>
-  </div>`;
+  <div class="coluna">
+  <section class="grupo" id="carteira-cartoes">
+    <h2>${ic("credit-card")} Cartões<button class="link acao" id="addCartao">+ Cartão</button></h2>
+    ${S.cartoes.length ? S.cartoes.map((c) => cartaoCredito(c, hoje)).join("") : estadoInicial("credit-card", "Nenhum cartão", "Acompanhe a fatura e receba avisos antes do vencimento.", "Cadastrar cartão", 'data-acionar="addCartao"')}
+  </section>
+  <section class="grupo" id="carteira-fixas">
+    <h2>${ic("calendar-days")} Contas fixas do mês<button class="link acao" id="addComp">+ Conta fixa</button></h2>
+    ${S.compromissos.length ? `<div class="total-fixas"><span>Total das suas contas fixas</span><b>${fmt(tFixas.atual)} por mês</b></div>${tFixas.futuras.length ? `<p class="pequeno">Com as que ainda vão começar (${tFixas.futuras.map(esc).join(", ")}): <b>${fmt(tFixas.comFuturas)} por mês</b>.</p>` : ""}${S.compromissos.map((c) => linhaFixa(c, hoje)).join("")}` : estadoInicial("calendar-days", "Sem compromissos fixos", "Inclua despesas, recebimentos mensais ou parcelas.", "Adicionar conta fixa", 'data-acionar="addComp"')}
+    <small class="instrucao">Os avisos começam até <b>5 dias antes</b> do vencimento, dentro do ciclo atual. Os cartões avisam do mesmo jeito.</small>
+  </section>
+  </div></div>`;
+  ligarAtalhos(el);
   $("#addConta").onclick = () => formConta(null);
   $$("[data-conta]").forEach(
     (el) => (el.onclick = () => formConta(el.dataset.conta)),
@@ -1543,6 +1589,7 @@ function formConta(id) {
   const c = id ? S.contas.find((x) => x.id === id) : { nome: "", saldo: 0 };
   abrirModal(`<h3>${id ? "Editar conta" : "Nova conta"}</h3>
     <div class="campo"><label>Nome (ex.: Caixa · Poupança final 3605-0)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome)}"></div>
+    ${campoBanco(c)}
     <div class="campo"><label>Saldo (R$)</label><input id="fSaldo" type="number" inputmode="decimal" step="0.01" value="${c.saldo ?? ""}"></div>
     ${botoesForm("f", !!id)}`);
   $("#fCanc").onclick = fecharModal;
@@ -1555,11 +1602,17 @@ function formConta(id) {
     const saldo =
       parseFloat(($("#fSaldo").value || "0").replace(",", ".")) || 0;
     if (id) {
-      Object.assign(c, { nome, saldo: r2(saldo), atualizadoEm: hojeISO() });
+      Object.assign(c, {
+        ...edicaoBanco(c),
+        nome,
+        saldo: r2(saldo),
+        ...dataDoValor(c, nome, c.saldo, r2(saldo)),
+      });
     } else
       S.contas.push({
         id: uid(),
         nome,
+        ...edicaoBanco(c),
         saldo: r2(saldo),
         atualizadoEm: hojeISO(),
       });
@@ -1587,6 +1640,7 @@ function formCartao(id) {
     : { nome: "", final: "", vencDia: 10, fatura: 0 };
   abrirModal(`<h3>${id ? "Editar cartão" : "Novo cartão"}</h3>
     <div class="campo"><label>Nome (ex.: Caixa Visa Gold)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome)}"></div>
+    ${campoBanco(c)}
     <div class="campo"><label>Final do cartão (4 números)</label><input id="fFinal" type="text" inputmode="numeric" maxlength="4" value="${esc(c.final)}"></div>
     <div class="campo"><label>Dia do vencimento da fatura</label><input id="fVenc" type="number" min="1" max="31" value="${c.vencDia}"></div>
     <div class="campo"><label>Valor da fatura atual (R$)</label><input id="fFat" type="number" inputmode="decimal" step="0.01" value="${c.fatura ?? ""}"></div>
@@ -1600,6 +1654,7 @@ function formCartao(id) {
     }
     const dados = {
       nome,
+      ...edicaoBanco(c),
       final: $("#fFinal").value.trim(),
       vencDia: Math.min(31, Math.max(1, parseInt($("#fVenc").value) || 1)),
       fatura: r2(parseFloat(($("#fFat").value || "0").replace(",", ".")) || 0),
@@ -1631,6 +1686,7 @@ function formInv(id) {
     : { nome: "", valor: 0 };
   abrirModal(`<h3>${id ? "Editar investimento" : "Novo investimento"}</h3>
     <div class="campo"><label>Nome (ex.: CDB Inter)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome)}"></div>
+    ${campoBanco(c)}
     <div class="campo"><label>Valor (R$)</label><input id="fValor" type="number" inputmode="decimal" step="0.01" value="${c.valor ?? ""}"></div>
     ${botoesForm("f", !!id)}`);
   $("#fCanc").onclick = fecharModal;
@@ -1643,9 +1699,21 @@ function formInv(id) {
     const valor = r2(
       parseFloat(($("#fValor").value || "0").replace(",", ".")) || 0,
     );
-    if (id) Object.assign(c, { nome, valor, atualizadoEm: hojeISO() });
+    if (id)
+      Object.assign(c, {
+        ...edicaoBanco(c),
+        nome,
+        valor: valor,
+        ...dataDoValor(c, nome, c.valor, valor),
+      });
     else
-      S.investimentos.push({ id: uid(), nome, valor, atualizadoEm: hojeISO() });
+      S.investimentos.push({
+        id: uid(),
+        ...edicaoBanco(c),
+        nome,
+        valor,
+        atualizadoEm: hojeISO(),
+      });
     guardar();
     fecharModal();
     render();
@@ -1867,7 +1935,7 @@ function renderCalendario() {
       const mes = a + "-" + String(m).padStart(2, "0");
       const d = detalheMesDados(mes);
       if (!d.temDados && mes > mesDe(hojeISO())) continue;
-      meses += `<div class="grupo" style="cursor:pointer" data-cal="mes:${mes}"><div class="linha"><span><b>${mesesNomes[m - 1]}</b></span><span class="valor-pos"><b>${fmt(d.total)}</b></span></div><div class="pequeno">${d.dias} dias trabalhados${d.km ? " · " + d.km.toLocaleString("pt-BR") + " km" : ""}${d.horas ? " · " + fmtHoras(d.horas) : ""}</div></div>`;
+      meses += `<button class="jornada" data-cal="mes:${mes}"><span class="data-jornada">${mesesNomes[m - 1]}${ic("chevron-right", 16)}</span><strong>${fmt(d.total)}</strong><small>${d.dias} dias trabalhados${d.km ? " · " + esc(d.km.toLocaleString("pt-BR")) + " km" : ""}${d.horas ? " · " + fmtHoras(d.horas) : ""}</small></button>`;
     }
     el.innerHTML = `
   <div class="grupo">
@@ -1891,44 +1959,44 @@ function renderCalendario() {
     ${lvAno != null ? `<div class="linha"><span>Livre do ${esc(nomeProduto())} no ano</span><span class="valor-pos"><b>${fmt(lvAno)}</b></span></div>` : ""}
   </div>
   ${S.anos[a] ? `<div class="grupo">Referência anual importada · ${fmt(S.anos[a].total)}<p class="pequeno">Quando há meses detalhados, o total anual acima usa esses meses e períodos complementares.</p></div>` : ""}<div class="pequeno" style="margin:10px 2px 6px">Toque num mês para ver o detalhe dele:</div>
-  ${meses}`;
+  <div class="grade-jornadas grade-ano">${meses}</div>`;
   } else if (cal.nivel === "mes" && cal.mes) {
     const mes = cal.mes,
       d = detalheMesDados(mes);
-    const partes = mes.split("-").map(Number),
-      anoM = partes[0],
-      mm = partes[1];
-    const diasNoMes = new Date(anoM, mm, 0).getDate();
+    const anoM = mes.slice(0, 4);
     const qtdMes = boloQtdEntre(mes + "-01", mes + "-31");
     const lvMes = boloLivre(d.fontes.bolo || 0, qtdMes);
-    let diasHtml = "";
-    for (let dd = diasNoMes; dd >= 1; dd--) {
-      const dia = mes + "-" + String(dd).padStart(2, "0");
-      const ent = somaDia(dia).entrou;
-      const inf = (S.dias || {})[dia] || {};
-      if (!ent && !inf.km && !inf.horas && !lancDia(dia).length) continue;
-      diasHtml += `<div class="grupo" style="cursor:pointer" data-cal="dia:${dia}"><div class="linha"><span><b>${rotuloDia(dia)}</b></span><span class="valor-pos">${ent ? fmt(ent) : "—"}</span></div>${inf.km || inf.horas ? `<div class="pequeno">${inf.km ? inf.km.toLocaleString("pt-BR") + " km" : ""}${inf.km && inf.horas ? " · " : ""}${inf.horas ? fmtHoras(+inf.horas) : ""}</div>` : ""}</div>`;
-    }
+    const temRegistros = Array.from(
+      { length: diasNoMes(mes) },
+      (_, i) => mes + "-" + pad(i + 1),
+    ).some(
+      (dia) => lancDia(dia).length || S.dias[dia]?.km || S.dias[dia]?.horas,
+    );
     el.innerHTML = `
-  <div class="grupo">
-    <button class="btn sec peq" data-cal="voltar">‹ ${anoM}</button>
-    <h2 style="margin-top:10px">${nomeMes(mes)}</h2>
-    <div class="linha"><span>Ganhou no mês</span><span class="valor-pos"><b>${fmt(d.total)}</b></span></div>
+    <div class="capa-mes">
+      <button class="ano-voltar" data-cal="voltar">${ic("chevron-left", 16)} ${anoM}</button>
+      <h2>${nomeMes(mes)}</h2><small>${d.importado ? "Total importado" : "Ganhou no mês"}</small><strong>${fmt(d.total)}</strong>
+      <div class="metricas-mes"><div>Dias trabalhados<b>${d.dias}</b></div>
+      <div>Média por dia trabalhado<b>${d.dias ? fmt(d.total / d.dias) : "—"}</b></div></div>
+    </div>
+    <div class="dupla-mes">
+     ${gradeMes(mes)}
+     ${semanasDoMes(mes, d.importado, cal.semana)}
+    </div>
+    ${temRegistros ? "" : estadoInicial("calendar-days", "Sem registros diários", "Escolha uma data na grade para abrir a jornada.", "Escolher dia", "data-grade")}
+    <section id="mes-resumo" class="grupo resumo-mes">
+    <h2>${ic("gauge")} Resumo de ${nomeMes(mes)}</h2>
     ${linhasFontes(d.fontes)}
     ${d.original && !d.importado ? `<p class="pequeno">Total importado de referência · ${fmt(d.original.total)}. O total acima considera os lançamentos detalhados deste mês.</p>` : ""}
     ${d.importado ? `<div class="pequeno">Mês importado da sua folha antiga: total, km e dias guardados. A separação por fonte existe nos lançamentos feitos no app.</div>` : ""}
-    <div class="linha"><span>Dias trabalhados</span><b>${d.dias}</b></div>
-    <div class="linha"><span>Média por dia trabalhado</span><b>${d.dias ? fmt(d.total / d.dias) : "—"}</b></div>
     <div class="campo"><label>Km do mês (contador do painel)</label><div style="display:flex;gap:8px"><input id="calKm" type="number" inputmode="numeric" min="0" step="1" value="${(S.kmMes || {})[mes] || ""}" placeholder="Ex.: 3500"><button class="btn" id="calKmSalvar">Salvar</button></div></div>
     <div class="campo"><label>Horas do mês (contador do painel)</label><div style="display:flex;gap:8px"><input id="calHoras" type="number" inputmode="decimal" min="0" step="0.5" value="${(S.horasMes || {})[mes] || ""}" placeholder="Ex.: 152"><button class="btn" id="calHorasSalvar">Salvar</button></div></div>
     ${d.km ? `<div class="linha"><span>R$/km do mês</span><b>R$ ${fmtKm(d.total / d.km)}</b></div>` : ""}
     ${d.horas ? `<div class="linha"><span>Horas trabalhadas</span><b>${fmtHoras(d.horas)}</b></div><div class="linha"><span>Média de horas por dia trabalhado</span><b>${d.dias ? fmtHoras(r2(d.horas / d.dias)) : "—"}</b></div><div class="linha"><span>Ganho por hora</span><b>${fmt(d.total / d.horas)}/h</b></div>` : ""}
     ${qtdMes ? `<div class="linha"><span>${esc(nomeProdutoTitulo())} vendidos</span><b>${qtdMes} un.</b></div>` : ""}
     ${lvMes != null ? `<div class="linha"><span>Livre do ${esc(nomeProduto())} no mês</span><span class="valor-pos"><b>${fmt(lvMes)}</b></span></div>` : ""}
-  </div>
-  ${semanasDoMes(mes, d.importado, cal.semana)}
-  ${gradeMes(mes)}<div class="pequeno" style="margin:10px 2px 6px">Toque num dia para abrir o detalhe dele:</div>
-  ${diasHtml || estadoInicial("calendar-days", "Sem registros diários", "Escolha uma data na grade para abrir a jornada.", "Escolher dia", `data-grade`)}`;
+  </section>`;
+    ligarAtalhos(el);
     const bk = $("#calKmSalvar");
     if (bk)
       bk.onclick = () => {
@@ -1957,7 +2025,7 @@ function renderCalendario() {
       anos
         .map((a) => {
           const r = resumoAno(a);
-          return `<div class="grupo" style="cursor:pointer" data-cal="ano:${a}"><div class="linha"><span><b>${a}</b></span><span class="valor-pos"><b>${fmt(r.total)}</b></span></div><div class="pequeno">${r.dias} dias trabalhados${r.km ? " · " + r.km.toLocaleString("pt-BR") + " km" : ""}${r.horas ? " · " + fmtHoras(r.horas) : ""}</div></div>`;
+          return `<button class="grupo ano-cal" data-cal="ano:${a}"><span>${ic("calendar-days")} ${a} ${ic("chevron-right", 18)}</span><strong>${fmt(r.total)}</strong><small>${r.dias} dias trabalhados${r.km ? " · " + esc(r.km.toLocaleString("pt-BR")) + " km" : ""}${r.horas ? " · " + fmtHoras(r.horas) : ""}</small></button>`;
         })
         .join("");
   }
@@ -1987,7 +2055,7 @@ function renderCalendario() {
           render();
           const resumo = $("[data-cal='semana:" + val + "']");
           resumo.focus({ preventScroll: true });
-          resumo.scrollIntoView({ block: "nearest" });
+          resumo.scrollIntoView({ block: UI.cal.semana ? "start" : "nearest" });
           return;
         } else if (tipo === "dia") {
           UI.dia = val;
@@ -2513,7 +2581,7 @@ function folhaValor(fonte) {
     <div class="valores-rapidos" id="chipsValor">
       ${[1, 5, 10, 50, 100, 200].map((v) => `<button type="button" data-v="${v}">R$ ${v}</button>`).join("")}
     </div>
-    <div class="campo"><label>Valor a adicionar (R$)</label><input id="vCustom" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
+    <div class="campo"><label>${fonte === "gasto" ? "Valor do gasto" : "Valor a adicionar"} (R$)</label><input id="vCustom" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
     ${ehGasto ? "" : `<div class="campo"><label>Como recebeu</label><div class="seg" id="vForma"><button type="button" data-forma="pix" class="sel">Pix</button><button type="button" data-forma="dinheiro">Dinheiro</button></div></div>`}
     ${
       fonte === "ajuste"
@@ -2763,7 +2831,7 @@ let sb = null,
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
 const BUILD_APP = 40,
-  REVISAO_APP = 6;
+  REVISAO_APP = 8;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), {

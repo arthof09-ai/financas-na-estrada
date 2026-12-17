@@ -223,7 +223,9 @@ document.addEventListener("click", (e) => {
   }
   if (a.acionar) document.getElementById(a.acionar)?.click();
   if ("grade" in a) {
-    const dia = $("#tela-calendario button[data-cal^='dia:']:not(:disabled)");
+    const dia = $(
+      "#tela-calendario .gradeMes button[data-cal^='dia:']:not(:disabled)",
+    );
     dia?.focus();
     dia?.scrollIntoView({ block: "center" });
   }

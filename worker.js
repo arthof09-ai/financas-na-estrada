@@ -1,6 +1,6 @@
 /* Finanças na Estrada — service worker (offline + instalável + notificações) */
 const PREFIX = "financas-na-estrada:" + self.registration.scope + ":";
-const CACHE = PREFIX + "40.6";
+const CACHE = PREFIX + "40.8";
 const ARQUIVOS = [
   "./index.html",
   "./app.min.js",
@@ -11,6 +11,7 @@ const ARQUIVOS = [
   "./assets/estrada.svg",
   "./assets/estrada-proposta.svg",
   "./assets/icons.svg",
+  /* BANCOS */
   "./assets/dm.woff2",
   "./manifest.webmanifest",
   "./icon-192-f40r6.png",

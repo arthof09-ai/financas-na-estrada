@@ -1,5 +1,6 @@
 """Executa o cliente de produção contra uma simulação local sem tráfego externo."""
 from pathlib import Path
+from subprocess import check_output
 import sys
 from hashlib import sha256
 MIN = "--min" in sys.argv
@@ -39,7 +40,7 @@ def route(request):
         })};
         """)
     if not MIN and str(path)=="app.min.js":
-        body="\n".join(Path(k+".js").read_text() for k in ["app","sync","painel","demo","inicio"])
+        body=check_output(["node","--input-type=module","-e","import {fontes} from './fontes.mjs';process.stdout.write(fontes())"])
         return request.fulfill(body=body,content_type="application/javascript")
     if path.is_file():
         return request.fulfill(path=path)

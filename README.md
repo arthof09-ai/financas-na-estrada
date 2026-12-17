@@ -1,6 +1,10 @@
-# Finanças na Estrada · Build 40 · Revisão 6 para avaliação
+# Finanças na Estrada · Build 40 · Revisão 8 para avaliação
 
 O repositório de trabalho é `financas-na-estrada-novo`. A versão em uso pelos motoristas continua no endereço oficial. Esta proposta parte do commit `75d602b`, build 39. Veja a [rodada 3 e o relatório de auditoria](RODADA-3.md), as [correções da revisão 2](CORRECOES-B40.md) e o [diagnóstico original](DIAGNOSTICO.md).
+
+A [revisão 8 e sua auditoria](RELATORIO-REVISAO-8.md) partem da [revisão 7](RELATORIO-REVISAO-7.md), commit `cb60764`. [Veja as capturas](docs/revisao8/README.md), [as instituições verificadas](docs/revisao8/bancos.md) e a [execução da suíte](TESTES-REVISAO-8.txt).
+
+Em Hoje, quatro fontes de renda e Gastos já ativam duas colunas. Em Calendário, escolha o mês e toque no intervalo de uma semana para ver ganhos, distância e horas dos dias. Em Contas, os atalhos levam a saldos, aplicações, cartões e contas fixas. O aplicativo e a ponte usam o mesmo catálogo, em `supabase/functions/_shared/bancos.js`.
 
 A [revisão 6 e sua auditoria](RELATORIO-REVISAO-6.md) partem da revisão 5, commit `c62c89b`. O cartão Hoje usa a estrada em relevo aprovada. Veja também a [execução dos testes](TESTES-REVISAO-6.txt). A arte em `assets/marca.png` é a fonte dos ícones gerados por `npm run build`.
 
@@ -69,3 +73,5 @@ Com as dependências instaladas, Python com Playwright e o executável `chromium
 
 - `python tests/revisao6.py` e `python tests/revisao6.py --min` exercitam a revisão em Chromium móvel com dados de teste, incluindo a troca de perfil.
 - `node tests/ponte6.mjs` compila a função da ponte e testa os adaptadores com respostas simuladas, sem segredos nem tráfego de produção.
+- `python tests/revisao7.py` e `python tests/revisao7.py --min` verificam despesas, identificação bancária, persistência das datas de saldo e média da semana.
+- `python tests/revisao8.py` e `python tests/revisao8.py --min` verificam o corte de cinco linhas incluindo Gastos, as semanas sem dias soltos, os controles de Contas e as 48 marcas locais.
