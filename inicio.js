@@ -17,7 +17,99 @@ function acessibilidade(el) {
     };
   });
 }
+// O histórico guarda só a navegação. Valores e formulários nunca vão para a URL.
+// Um mesmo clique pode fechar uma folha e abrir outra tela. Observamos o
+// resultado final para não deixar uma entrada vazia a cada troca de conteúdo.
+let navegando = false,
+  agendado = false;
+function rotaAtual() {
+  return {
+    secao: UI.secao,
+    dia: UI.dia === diaCorrente ? null : UI.dia,
+    cal: { ...UI.cal },
+  };
+}
+function camadas() {
+  return Number(!!$("#folha.aberto")) + Number(!!$("#modal.aberto"));
+}
+function registrarNavegacao() {
+  if (agendado || navegando || !CHAVE) return;
+  agendado = true;
+  queueMicrotask(() => {
+    agendado = false;
+    if (navegando) return;
+    const rota = rotaAtual();
+    // No Chromium a entrada mais antiga é descartada após muitas visitas.
+    // Ao retroceder até o início real, restabelecer Hoje abaixo da tela interna.
+    const semRaiz =
+      window.navigation?.currentEntry?.index === 0 &&
+      history.state?.estrada &&
+      (history.state.estrada.secao !== "hoje" || history.state.estrada.dia);
+    if (!history.state?.estrada || history.state.perfil !== CHAVE || semRaiz) {
+      const raiz = {
+        secao: "hoje",
+        dia: null,
+        cal: { nivel: "anos", ano: null, mes: null },
+      };
+      history.replaceState({ estrada: raiz, nivel: 0, perfil: CHAVE }, "");
+    }
+    const { estrada: anterior, nivel } = history.state;
+    const mudou =
+      anterior.secao !== rota.secao ||
+      (rota.secao === "hoje" && anterior.dia !== rota.dia) ||
+      (rota.secao === "calendario" && !iguais(anterior.cal, rota.cal));
+    if (nivel && (mudou || nivel > camadas())) {
+      // Descartar as entradas das caixas fechadas com X, Escape ou Salvar.
+      navegando = true;
+      history.go(mudou ? -nivel : camadas() - nivel);
+      return;
+    }
+    if (mudou)
+      history.pushState({ estrada: rota, nivel: 0, perfil: CHAVE }, "");
+    for (let i = mudou ? 0 : nivel; i < camadas(); i++)
+      history.pushState({ estrada: rota, nivel: i + 1, perfil: CHAVE }, "");
+  });
+}
+window.addEventListener("popstate", ({ state }) => {
+  if (!CHAVE) return;
+  if (state?.estrada && state.perfil !== CHAVE) {
+    // Nunca herdar a jornada anterior após troca de conta, inclusive no modo de teste.
+    navegando = false;
+    UI.dia = diaCorrente = hojeISO();
+    UI.cal = { nivel: "anos", ano: null, mes: null };
+    fecharTudo();
+    irPara("hoje");
+    return;
+  }
+  if (navegando) {
+    navegando = false;
+    registrarNavegacao();
+    return;
+  }
+  const rota = state?.estrada;
+  if (!rota) return;
+  if ($("#modal.aberto")) return fecharModal();
+  if ($("#folha.aberto")) return fecharFolha();
+  // Avançar no navegador não recria um formulário já descartado.
+  if (state.nivel) {
+    history.back();
+    return;
+  }
+  diaCorrente = hojeISO();
+  UI.dia =
+    diaValido(rota.dia) && rota.dia <= diaCorrente ? rota.dia : diaCorrente;
+  UI.cal = { ...rota.cal };
+  irPara(SECOES_ATIVAS.some((s) => s.id === rota.secao) ? rota.secao : "hoje");
+  if (UI.secao === "calendario" && UI.cal.semana) {
+    requestAnimationFrame(() =>
+      $(".semanas-mes [aria-expanded=true]")?.scrollIntoView({
+        block: "center",
+      }),
+    );
+  }
+});
 function prepararDialogo(el) {
+  registrarNavegacao();
   el.scrollTop = 0;
   el.insertAdjacentHTML(
     "afterbegin",
@@ -121,7 +213,7 @@ document.addEventListener("click", (e) => {
     );
   if (a.go) {
     fecharTudo();
-    if (a.go === "hoje") UI.dia = hojeISO();
+    if (a.go === "hoje") UI.dia = diaCorrente = hojeISO();
     irPara(a.go);
   }
   if (a.dia) navegarDia(a.dia);
@@ -145,6 +237,13 @@ document.addEventListener("click", (e) => {
   if ("retry" in a) atualizar();
   if (a.info) avisoSimples(a.titulo, esc(a.info));
   if (a.pago) pagarAviso(a.pago);
+  if (a.visto && pagamentosEmpresa().some(([id]) => id === a.visto)) {
+    S.avisosHForte[a.visto].visto = true;
+    guardar();
+    fecharModal();
+    render();
+    toast("Aviso lido. A confirmação do extrato continua separada.");
+  }
   if (a.f && !b.closest("#modal") && !b.onclick) {
     if (a.f === "bolo") folhaBolo();
     else if (a.f === "pix") folhaPix();
@@ -164,18 +263,25 @@ function virarDia() {
   diaCorrente = hojeISO();
   render();
 }
+let abrirAvisos = false;
 async function atualizar() {
   virarDia();
   if (!sb || emEdicao()) return;
   await sincronizarEntrada();
   await carregarBancoPendentes();
-  if (!emEdicao()) render();
+  if (!emEdicao()) {
+    render();
+    if (abrirAvisos && souDono()) {
+      abrirAvisos = false;
+      $("#avisos").click();
+    }
+  }
 }
 async function iniciar() {
   $$(".brand").forEach(
     (el) =>
       (el.innerHTML =
-        '<img src="icon-192.png?v=40.4" class="logo" alt="" width="42" height="42"><span>Finanças<br><em>na Estrada</em></span>'),
+        '<img src="icon-192-f40r6.png" class="logo" alt="" width="42" height="42"><span>Finanças<br><em>na Estrada</em></span>'),
   );
   if ("serviceWorker" in navigator)
     navigator.serviceWorker
@@ -258,6 +364,20 @@ async function iniciar() {
       },
     );
   if (sb) {
+    if (souDono()) {
+      const url = new URL(location.href);
+      if (url.searchParams.has("avisos")) {
+        abrirAvisos = true;
+        url.searchParams.delete("avisos");
+        history.replaceState(history.state, "", url);
+      }
+      navigator.serviceWorker?.addEventListener("message", (e) => {
+        if (e.data?.tipo === "abrir-avisos") {
+          abrirAvisos = true;
+          atualizar();
+        }
+      });
+    }
     if (!localStorage.getItem(CHAVE))
       mostrarAvisoNuvem("Buscando seus dados na nuvem…");
     atualizar();

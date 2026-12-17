@@ -100,7 +100,13 @@ Deno.serve(async (req) => {
     const S = linha.estado ?? {};
     const avisos: string[] = [];
     for (const c of S.cartoes ?? []) {
-      const v = proximoVencimento(c.vencDia, hojeISO, c.pagoCiclo ?? null);
+      if (c.ponteId && c.fatura <= 0) continue;
+      let v = proximoVencimento(c.vencDia, hojeISO, c.pagoCiclo ?? null);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(c.vencimento)) {
+        if (c.pagoCiclo === c.vencimento.slice(0, 7)) continue;
+        const dias = Math.round((Date.parse(c.vencimento) - Date.parse(hojeISO)) / 86400000);
+        v = { data: c.vencimento, dias, pago: false, estado: dias < 0 ? "atrasado" : dias === 0 ? "hoje" : dias <= 5 ? "perto" : "ok" };
+      }
       const t = textoVencimento(`💳 ${c.nome}`, v, c.fatura ? " — fatura de " + BRL.format(c.fatura) : "");
       if (t) avisos.push(t);
     }

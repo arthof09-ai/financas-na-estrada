@@ -169,15 +169,19 @@ function calcMeta(p) {
      com o mês a acabar a 30/11). faltaMes é o que falta para a meta do mês
      contando o que já entrou hoje; espalhadoMes é a média por dia de
      calendário até ao fim do mês (hoje incluído). */
+  const saldoMes = r2(
+    p.ganhoMesAteOntem + p.ganhoHoje - r2(diaria * planejadosAteHoje),
+  );
   const faltaMes = Math.max(0, p.meta - (p.ganhoMesAteOntem + p.ganhoHoje));
   const diasAteFimDoMes = dm - diaDoMes + 1;
   const espalhadoMes = faltaMes > 0 ? r2(faltaMes / diasAteFimDoMes) : 0;
   return {
     diaria: r2(diaria),
-    semanal: r2(semanal),
+    semanal: p.meta > 0 ? Math.max(0.01, r2(semanal)) : 0,
+    saldoMes,
     alvoRitmo: r2(alvoRitmo),
     alvoEspalhado: r2(alvoEspalhado),
-    faltaRitmo: r2(Math.max(0, alvoRitmo - p.ganhoHoje)),
+    faltaRitmo: Math.max(0, -saldoMes),
     faltaEspalhado: r2(Math.max(0, alvoEspalhado - p.ganhoHoje)),
     diasRestantes,
     ganhoMes: r2(p.ganhoMesAteOntem + p.ganhoHoje),
@@ -481,13 +485,16 @@ let S = estadoVazio();
      mais de um, ficam extra os de menor ganho.
    - Folga por COTA (modo "mes"): folgasPorSemana e so um numero; dias
      trabalhados alem do plano (7 - folgas) sao extra, os de menor ganho. */
-function extraFolgaDaSemana(segunda, hojeRef) {
+function extraFolgaDaSemana(segunda, hojeRef, somenteAteRef = false) {
   const ligado = !!S.settings.testeExtraFolga;
   const ref = hojeRef || hojeISO();
   const dias = [];
   for (let i = 0; i < 7; i++) {
     const d = somaDias(segunda, i);
-    dias.push({ data: d, ganho: r2(somaDia(d).entrou) });
+    dias.push({
+      data: d,
+      ganho: somenteAteRef && d > ref ? 0 : r2(somaDia(d).entrou),
+    });
   }
   const totalSemana = r2(dias.reduce((t, x) => t + x.ganho, 0));
   /* Decisão expressa do dono (16/12/2026): o teste do extra de folga mantém
@@ -512,8 +519,7 @@ function extraFolgaDaSemana(segunda, hojeRef) {
        folga tirada (a meio da semana, senao, os dias por trabalhar
        apagavam o extra antes da semana fechar). */
     const descansosFora = dias.filter(
-      (x) =>
-        x.data < ref && x.ganho <= 0 && !marcadas.includes(wd(x.data)),
+      (x) => x.data < ref && x.ganho <= 0 && !marcadas.includes(wd(x.data)),
     ).length;
     const qtd = Math.max(0, trabMarcados.length - descansosFora);
     extras = [...trabMarcados].sort(porMenor).slice(0, qtd);
@@ -741,9 +747,11 @@ function restaurarLugar() {
     if (p.secao && SECOES_ATIVAS.some((x) => x.id === p.secao))
       UI.secao = p.secao;
     if (!p.acompanha && diaValido(p.dia) && p.dia <= hojeISO()) UI.dia = p.dia;
-    if (p.cal?.nivel === "mes" && mesValido(p.cal.mes))
+    if (p.cal?.nivel === "mes" && mesValido(p.cal.mes)) {
       UI.cal = { nivel: "mes", ano: p.cal.mes.slice(0, 4), mes: p.cal.mes };
-    else if (p.cal?.nivel === "ano" && anoValido(p.cal.ano))
+      if (diaValido(p.cal.semana) && mesDe(p.cal.semana) === p.cal.mes)
+        UI.cal.semana = p.cal.semana;
+    } else if (p.cal?.nivel === "ano" && anoValido(p.cal.ano))
       UI.cal = { nivel: "ano", ano: String(p.cal.ano), mes: null };
     else UI.cal = { nivel: "anos", ano: null, mes: null };
   } catch (e) {}
@@ -772,6 +780,7 @@ function fecharModal() {
   $("#modal").classList.remove("aberto");
   $("#modal").replaceChildren();
   $("#fundoModal").classList.remove("aberto");
+  registrarNavegacao();
 }
 function confirmar(titulo, texto, rotuloBtn, aoConfirmar) {
   abrirModal(`<h3>${esc(titulo)}</h3><p>${esc(texto)}</p>
@@ -789,13 +798,50 @@ function avisoSimples(titulo, texto) {
   );
   $("#mOk").onclick = fecharModal;
 }
+// O reconhecimento é independente da conciliação. Não gera um lançamento.
+function pagamentosEmpresa() {
+  if (!souDono()) return [];
+  return Object.entries(S.avisosHForte || {}).filter(
+    ([id, a]) =>
+      id.startsWith("tx-") && diaValido(a?.data) && a.valor > 0 && !a.visto,
+  );
+}
+function vencimentoCartao(c, hoje) {
+  if (c.ponteId && c.fatura <= 0)
+    return {
+      semCobranca: true,
+      credito: c.fatura < 0,
+      estado: "ok",
+      pago: false,
+    };
+  if (!diaValido(c.vencimento))
+    return proximoVencimento(c.vencDia, hoje, c.pagoCiclo);
+  const ciclo = mesDe(c.vencimento);
+  if (c.pagoCiclo === ciclo)
+    return {
+      pago: true,
+      ciclo,
+      due: c.vencimento,
+      faturaPaga: true,
+      estado: "ok",
+      dias: diffDias(hoje, c.vencimento),
+    };
+  const dias = diffDias(hoje, c.vencimento);
+  return {
+    due: c.vencimento,
+    ciclo,
+    dias,
+    pago: false,
+    estado: dias < 0 ? "atrasado" : !dias ? "hoje" : dias <= 5 ? "perto" : "ok",
+  };
+}
 /* ---------- avisos de vencimento ---------- */
 function avisosVencimento() {
   const hoje = hojeISO();
   const out = [];
   for (const c of S.cartoes) {
-    const v = proximoVencimento(c.vencDia, hoje, c.pagoCiclo);
-    if (v.pago || v.futura) continue;
+    const v = vencimentoCartao(c, hoje);
+    if (v.semCobranca || v.pago || v.futura) continue;
     const acao = { tipo: "cartao", id: c.id, rotulo: "Já paguei" };
     if (v.estado === "atrasado")
       out.push({
@@ -1316,6 +1362,9 @@ function editarLancamento(id) {
 
 /* ================= tela CONTAS ================= */
 function textoVencimento(v) {
+  if (v.semCobranca) return v.credito ? "Saldo credor" : "Sem valor a pagar";
+  if (v.faturaPaga)
+    return "Fatura de " + dataCurta(v.due) + " paga · aguardando próximo ciclo";
   const parc = v.parcela ? ` · parcela ${v.parcela} de ${v.total}` : "";
   if (v.quitado) return `Quitado — as ${v.total} parcelas foram pagas`;
   if (v.futura) return `Começa ${dataCurta(v.due)}${parc}`;
@@ -1367,13 +1416,26 @@ function renderContas() {
       S.cartoes.length
         ? S.cartoes
             .map((c) => {
-              const v = proximoVencimento(c.vencDia, hoje, c.pagoCiclo);
+              const v = vencimentoCartao(c, hoje);
 
               return `
       <div class="linha"><span><b>${esc(c.nome)}</b>${c.final ? " final " + esc(c.final) : ""}<br>
-      <span class="pequeno">${textoVencimento(v)} · fatura ${fmt(c.fatura)}</span></span>
+      <span class="pequeno">${textoVencimento(v)} · fatura ${fmt(c.fatura)}</span>
+      ${
+        c.ponteId
+          ? `<small>Atualizado em ${dataCurta(c.atualizadoEm)}${[
+              ["limite", "Limite"],
+              ["limiteDisponivel", "Disponível"],
+              ["minimo", "Mínimo"],
+            ]
+              .map(([k, t]) =>
+                Number.isFinite(c[k]) ? " · " + t + " " + fmt(c[k]) : "",
+              )
+              .join("")}</small>`
+          : ""
+      }</span>
       <span style="display:flex;gap:6px">
-        ${v.pago ? "" : `<button class="btn peq" data-paga-cartao="${c.id}">Marcar como paga</button>`}
+        ${v.pago || v.semCobranca ? "" : `<button class="btn peq" data-paga-cartao="${c.id}">Marcar como paga</button>`}
         <button class="btn peq sec" data-edit-cartao="${c.id}">Editar</button></span></div>`;
             })
             .join("")
@@ -1445,11 +1507,9 @@ function renderContas() {
     (b) =>
       (b.onclick = () => {
         const c = S.cartoes.find((x) => x.id === b.dataset.pagaCartao);
-        c.pagoCiclo = proximoVencimento(
-          c.vencDia,
-          hojeISO(),
-          c.pagoCiclo,
-        ).ciclo;
+        const v = vencimentoCartao(c, hojeISO());
+        if (v.semCobranca) return;
+        c.pagoCiclo = v.ciclo;
         guardar();
         toast("Cartão marcado como pago.");
         render();
@@ -1544,6 +1604,7 @@ function formCartao(id) {
       vencDia: Math.min(31, Math.max(1, parseInt($("#fVenc").value) || 1)),
       fatura: r2(parseFloat(($("#fFat").value || "0").replace(",", ".")) || 0),
     };
+    if (id && c.vencDia !== dados.vencDia) delete c.vencimento;
     if (id) Object.assign(c, dados);
     else S.cartoes.push(Object.assign({ id: uid(), pagoCiclo: null }, dados));
     guardar();
@@ -1865,6 +1926,7 @@ function renderCalendario() {
     ${qtdMes ? `<div class="linha"><span>${esc(nomeProdutoTitulo())} vendidos</span><b>${qtdMes} un.</b></div>` : ""}
     ${lvMes != null ? `<div class="linha"><span>Livre do ${esc(nomeProduto())} no mês</span><span class="valor-pos"><b>${fmt(lvMes)}</b></span></div>` : ""}
   </div>
+  ${semanasDoMes(mes, d.importado, cal.semana)}
   ${gradeMes(mes)}<div class="pequeno" style="margin:10px 2px 6px">Toque num dia para abrir o detalhe dele:</div>
   ${diasHtml || estadoInicial("calendar-days", "Sem registros diários", "Escolha uma data na grade para abrir a jornada.", "Escolher dia", `data-grade`)}`;
     const bk = $("#calKmSalvar");
@@ -1891,7 +1953,7 @@ function renderCalendario() {
   } else {
     const anos = anosComDados();
     el.innerHTML =
-      `<div class="grupo"><h2>Calendário</h2><div class="pequeno">Toque num ano para ver quanto fez em cada fonte; dentro do ano, toque num mês; dentro do mês, toque num dia.</div></div>` +
+      `<div class="grupo"><h2>Calendário</h2><div class="pequeno">Toque num ano para ver quanto fez em cada fonte; dentro do ano, toque num mês; dentro do mês, escolha a semana ou toque num dia da grade.</div></div>` +
       anos
         .map((a) => {
           const r = resumoAno(a);
@@ -1904,7 +1966,8 @@ function renderCalendario() {
       (b.onclick = () => {
         const v = b.dataset.cal;
         if (v === "voltar") {
-          if (UI.cal.nivel === "mes") UI.cal.nivel = "ano";
+          if (UI.cal.nivel === "mes")
+            UI.cal = { nivel: "ano", ano: UI.cal.ano, mes: null };
           else {
             UI.cal.nivel = "anos";
             UI.cal.ano = null;
@@ -1919,7 +1982,14 @@ function renderCalendario() {
         if (tipo === "ano") UI.cal = { nivel: "ano", ano: val, mes: null };
         else if (tipo === "mes")
           UI.cal = { nivel: "mes", ano: val.slice(0, 4), mes: val };
-        else if (tipo === "dia") {
+        else if (tipo === "semana") {
+          UI.cal.semana = UI.cal.semana === val ? null : val;
+          render();
+          const resumo = $("[data-cal='semana:" + val + "']");
+          resumo.focus({ preventScroll: true });
+          resumo.scrollIntoView({ block: "nearest" });
+          return;
+        } else if (tipo === "dia") {
           UI.dia = val;
           irPara("hoje");
           return;
@@ -1972,24 +2042,19 @@ function renderMetas() {
   const fontesMes = totalMesFonte(mes);
   const rec = recordesAtuais();
   const anosRec = Object.keys(rec.porAno).sort().reverse();
-  const meta =
-    S.settings.metaMes > 0
-      ? calcMeta(paramsMeta(hoje, ganhoMesAte(mes, hoje), somaDia(hoje).entrou))
-      : null;
+  const meta = S.settings.metaMes > 0 ? prazosMeta(hoje) : null;
   const planoMetas = planoDoMes(mes, hoje);
   $("#tela-metas").innerHTML = `
   <div class="grupo">
-    <h2>${ic("target")} Meta do mês <span class="acao"><button class="btn peq" id="editMeta">Editar meta</button></span></h2>
+    <h2>${ic("target")} Seu plano <span class="acao"><button class="btn peq" id="editMeta">Editar meta</button></span></h2>
     ${
       S.settings.metaMes > 0
         ? `
-      <div class="linha"><span>Meta do mês</span><b>${fmt(S.settings.metaMes)}</b></div>
+      ${linhasMetas(meta)}
       <div class="linha"><span>Como conta os dias</span><b>${planoMetas.modo === "semana" ? "Folgas na semana" : "Dias no mês"}</b></div>
       <div class="linha"><span>Dias de trabalho neste mês</span><b>${planoMetas.dias}</b></div>
-      <div class="linha"><span>Diária (meta ÷ dias)</span><b>${fmt(meta.diaria)}</b></div>
-      <div class="linha"><span>Meta da semana</span><b>${fmt(meta.semanal)}</b></div>
-      <div class="barra"><i style="width:${Math.min(100, (ganho / S.settings.metaMes) * 100)}%"></i></div>
-      <div class="pequeno">${fmt(ganho)} de ${fmt(S.settings.metaMes)} (${Math.min(100, Math.floor((ganho / S.settings.metaMes) * 100))}%) · faltam ${fmt(Math.max(0, r2(S.settings.metaMes - ganho)))} — no seu ritmo, você chega lá </div>`
+      <div class="linha"><span>Jornadas restantes na semana<small>Incluindo hoje, se houver cota</small></span><b>${meta.restantes}</b></div>
+      <div class="linha"><span>Para diluir até o fim do mês<small>Por dia de calendário, incluindo hoje</small></span><b>${fmt(meta.espalhadoMes)}</b></div>`
         : estadoInicial(
             "target",
             "Quanto quer ganhar?",
@@ -2082,7 +2147,7 @@ function renderMetas() {
       <div style="margin-top:14px;border-top:1px solid rgba(127,127,127,.35);padding-top:10px">
         <div class="campo"><label>Teste: extra de folga (a hora extra da semana)</label>
           <button type="button" class="btn peq" id="extraBtn"></button></div>
-        <div class="campo"><label>Quantas folgas por semana? (só o número, sem dia fixo)</label><input id="mFolgasSemana" type="number" inputmode="numeric" min="0" max="6" value="${S.settings.folgasPorSemana == null ? 2 : S.settings.folgasPorSemana}"></div>
+        <div class="campo"><label>Folgas por semana no plano por mês (mesmo com o teste desligado)</label><input id="mFolgasSemana" type="number" inputmode="numeric" min="0" max="6" value="${S.settings.folgasPorSemana == null ? 2 : S.settings.folgasPorSemana}"></div>
         <p class="pequeno">Com o teste ligado: no fim da semana, os dias que você trabalhou <b>além do plano</b> — os de <b>menor ganho</b> — viram extra e <b>não contam na meta da semana</b>. No dia e no mês, tudo continua igual. Desligar volta tudo ao que era.</p>
       </div>
       <div class="modal-botoes"><button class="btn sec" id="mCanc">Voltar</button><button class="btn" id="mSalvar">Salvar</button></div>`);
@@ -2225,6 +2290,62 @@ function renderMetas() {
     };
 }
 /* ================= tela PERFIL ================= */
+function guiaPerfil(tipo, passo = 0) {
+  const banco = tipo === "banco";
+  const etapas = banco
+    ? [
+        [
+          "Abra o Meu Pluggy",
+          "Entre na sua conta pelo endereço oficial. Escolha a opção de conectar uma instituição. No modo de teste, use este guia só para conhecer o processo.",
+        ],
+        [
+          "Escolha seu banco",
+          "Procure o nome do seu banco e confira se é a instituição certa. Veja quais contas, cartões e investimentos estão incluídos.",
+        ],
+        [
+          "Autorize a consulta",
+          "Confira quais dados serão compartilhados e por quanto tempo. Siga as instruções do banco. No Open Finance, conclua a autorização no canal oficial do banco.",
+        ],
+        [
+          "Vincule a conexão",
+          "A conexão precisa estar no projeto usado pela ponte. Peça ao responsável pelo aplicativo que associe o identificador da conexão à sua conta. Envie só o identificador pelo canal combinado, nunca senhas, códigos ou chaves secretas.",
+        ],
+        [
+          "Confira no aplicativo",
+          "A ponte consulta os dados a cada 4 horas. Veja os saldos em Contas e revise cada movimento no Extrato antes de confirmar. Se faltar uma conta, confira a autorização no banco ou no Meu Pluggy. Você pode revogar o acesso no banco.",
+        ],
+      ]
+    : [
+        [
+          "Proteja seus dados",
+          "Com internet, abra o aplicativo e confira a sincronização no Perfil. Se houver alterações pendentes, aguarde o envio. Exporte um backup em Perfil → Seus dados. Não limpe os dados do navegador.",
+        ],
+        [
+          "Confira a atualização",
+          "Feche e abra o aplicativo com internet. Veja se o F novo aparece no Perfil abaixo de Ícone do aplicativo. O sistema pode levar algum tempo para renovar a imagem na tela inicial.",
+        ],
+        [
+          "Renove o atalho",
+          "Se o ícone antigo continuar, abra o mesmo endereço no navegador. No Android, use o menu ⋮ e escolha Adicionar à tela inicial ou Instalar aplicativo. No iPhone, toque em Compartilhar e em Adicionar à Tela de Início.",
+        ],
+        [
+          "Verifique antes de remover",
+          "Abra o novo ícone e confira a conta e os lançamentos. Remova só o atalho antigo. Se o sistema oferecer apenas desinstalar, guarde o backup e confirme a sincronização antes de reinstalar. Não exclua dados locais pendentes.",
+        ],
+      ];
+  const [titulo, detalhe] = etapas[passo];
+  abrirModal(`<h3>${banco ? "Conectar banco" : "Renovar o ícone"}</h3>
+   <div class="passo-guia"><span class="pequeno">Passo ${passo + 1} de ${etapas.length}</span>
+   <div class="barra"><i style="width:${(100 * (passo + 1)) / etapas.length}%"></i></div>
+   <h4>${titulo}</h4><p>${detalhe}</p>
+   ${banco && !passo && !DEMO ? '<a href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Abrir Meu Pluggy</a>' : ""}
+   </div><div class="modal-botoes">
+    ${passo ? `<button class="btn sec" id="guiaVoltar">${ic("chevron-left", 16)} Anterior</button>` : ""}
+    <button class="btn" id="guiaSeguir">${passo + 1 === etapas.length ? "Concluir" : "Próximo " + ic("chevron-right", 16)}</button></div>`);
+  if (passo) $("#guiaVoltar").onclick = () => guiaPerfil(tipo, passo - 1);
+  $("#guiaSeguir").onclick = () =>
+    passo + 1 === etapas.length ? fecharModal() : guiaPerfil(tipo, passo + 1);
+}
 function renderPerfil() {
   $("#tela-perfil").innerHTML = `
   ${perfilFontes()}
@@ -2235,11 +2356,20 @@ function renderPerfil() {
     <div class="campo"><label>Banco do produto (o Pix do produto cai neste banco)</label><input id="pBancoBolo" type="text" maxlength="40" value="${esc(S.settings.bancoBolo)}" placeholder="Ex.: Inter"></div>
     <label class="pequeno" style="display:flex;gap:8px;align-items:center;margin:6px 0 10px"><input id="pProdutoAtivo" type="checkbox" ${S.settings.produtoAtivo ? "checked" : ""} style="width:20px;height:20px"> Vendo um produto (mostra o botão de venda no +)</label>
     <button class="btn" id="pSalvarCfg">Salvar configurações</button></details>
-  <details class="grupo" ${DEMO ? "hidden" : ""}><summary>Conexões bancárias</summary>
+  <div class="grupo">
+    <h2>${ic("landmark")} Conectar banco</h2>
+    <p class="pequeno">A ligação pela Pluggy permite consultar os dados que você autorizar. Esta ponte não movimenta dinheiro. Nunca informe a senha do banco aqui nem compartilhe códigos de segurança.</p>
+    <button class="btn" id="verTutorial">Ver tutorial ${ic("chevron-right", 17)}</button>
+    <details ${DEMO ? "hidden" : ""}><summary>Conexões bancárias · chaves locais</summary>
     <p class="pequeno">Chaves da sua conta <b>Meu Pluggy</b>. Ficam guardadas <b>só neste aparelho</b>. A ponte automática usa as credenciais configuradas no servidor. Estes campos são apenas para consulta local.</p>
     <div class="campo"><label>Client ID</label><input id="pPluggyId" type="text" value="${esc(chavesLocais().pluggyId)}" placeholder="00000000-0000-0000-0000-000000000000"></div>
     <div class="campo"><label>Client Secret</label><input id="pPluggySecret" type="password" value="${esc(chavesLocais().pluggySecret)}" placeholder="••••••••"></div>
-    <button class="btn" id="pSalvarPluggy">Salvar chaves</button></details>
+    <button class="btn" id="pSalvarPluggy">Salvar chaves</button></details></div>
+  <div class="grupo">
+    <h2><img src="icon-192-f40r6.png" width="40" height="40" alt="F com estrada" class="logo"> Ícone do aplicativo</h2>
+    <p class="pequeno">O ícone do celular ainda é o antigo? Confira como atualizar o atalho com segurança.</p>
+    <button class="btn sec" id="renovarIcone">Renovar o ícone ${ic("chevron-right", 17)}</button>
+  </div>
   ${
     FASE2 && sessao
       ? `<div class="grupo">
@@ -2250,7 +2380,7 @@ function renderPerfil() {
   </div>
   <div class="grupo">
     <h2>Notificações</h2>
-    <p class="pequeno">Aviso no celular quando um cartão ou compromisso estiver a 0–5 dias do vencimento.</p>
+    <p class="pequeno">Aviso no celular quando um cartão ou compromisso estiver a 0–5 dias do vencimento.${souDono() ? " A ponte também avisa quando identifica um crédito da H.Forte na descrição, a cada 4 horas." : ""}</p>
     <p class="pequeno" id="pushEstado">A verificar o estado neste aparelho…</p>
     <button class="btn" id="pAtivarPush">Ativar notificações</button>
   </div>`
@@ -2272,6 +2402,8 @@ function renderPerfil() {
 </p>
   </div>`;
   ligarPerfil();
+  $("#verTutorial").onclick = () => guiaPerfil("banco");
+  $("#renovarIcone").onclick = () => guiaPerfil("icone");
   $("#pSalvarCfg").onclick = () => {
     if (!(+$("#pPrecoBolo").value > 0))
       return toast("Informe um preço maior que zero.");
@@ -2339,6 +2471,7 @@ function fecharFolha() {
   $("#folha").classList.remove("aberto");
   $("#folha").replaceChildren();
   $("#fundoFolha").classList.remove("aberto");
+  registrarNavegacao();
 }
 function diaDaFolha() {
   return UI.secao === "hoje" ? UI.dia : hojeISO();
@@ -2381,7 +2514,7 @@ function folhaValor(fonte) {
       ${[1, 5, 10, 50, 100, 200].map((v) => `<button type="button" data-v="${v}">R$ ${v}</button>`).join("")}
     </div>
     <div class="campo"><label>Valor a adicionar (R$)</label><input id="vCustom" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
-    ${ehGasto ? "" : `<div class="campo"><label>Como recebeu</label><div class="seg" id="vForma"><button type="button" data-forma="dinheiro" class="sel">Dinheiro</button><button type="button" data-forma="pix">Pix</button></div></div>`}
+    ${ehGasto ? "" : `<div class="campo"><label>Como recebeu</label><div class="seg" id="vForma"><button type="button" data-forma="pix" class="sel">Pix</button><button type="button" data-forma="dinheiro">Dinheiro</button></div></div>`}
     ${
       fonte === "ajuste"
         ? `<div class="campo"><label>Tirar de onde?</label><select id="vDeFonte"><option value="">Não importa a fonte (baixa só o total do dia)</option>${catalogo()
@@ -2394,7 +2527,7 @@ function folhaValor(fonte) {
     <div class="campo"><label>Dia</label><input id="vData" type="date" value="${diaDaFolha()}"></div>
     <div class="campo"><label>Nota (opcional)</label><input id="vNota" type="text" maxlength="200" placeholder=""></div>
     <div class="modal-botoes"><button class="btn sec" id="fVolta">Voltar</button><button class="btn" id="fConf">Confirmar</button></div>`);
-  let forma = "dinheiro";
+  let forma = "pix";
   $$("#chipsValor button").forEach(
     (b) =>
       (b.onclick = () => {
@@ -2467,13 +2600,13 @@ function folhaBolo() {
         ${[0, 2, 5, 10].map((v) => `<button type="button" data-a="${v}" class="${v === 0 ? "sel" : ""}">+ R$ ${v}</button>`).join("")}
       </div></div>
     <p class="medio" id="bTotal"></p>
-    <div class="campo"><label>Como pagou</label><div class="seg" id="bForma"><button type="button" data-forma="dinheiro" class="sel">Dinheiro (já recebi)</button><button type="button" data-forma="pix">Pix (vai cair)</button></div></div>
+    <div class="campo"><label>Como pagou</label><div class="seg" id="bForma"><button type="button" data-forma="pix" class="sel">Pix (vai cair)</button><button type="button" data-forma="dinheiro">Dinheiro (já recebi)</button></div></div>
     <div class="campo"><label>Dia</label><input id="bData" type="date" value="${diaDaFolha()}"></div><div class="campo"><label>Hora da operação</label><input id="bHora" type="time" value="${horaDaOperacao(diaDaFolha())}"></div>
     <div class="modal-botoes"><button class="btn sec" id="fVolta">Voltar</button><button class="btn" id="fConf">Confirmar venda</button></div>`);
   preencherHora("b");
   let qtd = 1,
     acr = 0,
-    forma = "dinheiro";
+    forma = "pix";
   const atualiza = () => {
     $("#bQtd").textContent = qtd;
     $("#bTotal").textContent =
@@ -2630,7 +2763,7 @@ let sb = null,
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
 const BUILD_APP = 40,
-  REVISAO_APP = 4;
+  REVISAO_APP = 6;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), {
@@ -3003,7 +3136,11 @@ async function aplicarLinkSetup() {
       .pipeThrough(new DecompressionStream("gzip"));
     const txt = await new Response(fluxo).text();
     importarJSON(JSON.parse(txt));
-    history.replaceState(null, "", location.pathname + location.search);
+    history.replaceState(
+      history.state,
+      "",
+      location.pathname + location.search,
+    );
     return true;
   } catch (e) {
     return false;

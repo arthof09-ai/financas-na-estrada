@@ -1,16 +1,16 @@
-# Finanças na Estrada · Build 40 · Revisão 4 para avaliação
+# Finanças na Estrada · Build 40 · Revisão 6 para avaliação
 
 O repositório de trabalho é `financas-na-estrada-novo`. A versão em uso pelos motoristas continua no endereço oficial. Esta proposta parte do commit `75d602b`, build 39. Veja a [rodada 3 e o relatório de auditoria](RODADA-3.md), as [correções da revisão 2](CORRECOES-B40.md) e o [diagnóstico original](DIAGNOSTICO.md).
 
-A revisão 4 aplica o F com a estrada à abertura, ao cabeçalho e aos ícones de instalação. A arte em `assets/marca.png` é a fonte dos ícones gerados por `npm run build`.
+A [revisão 6 e sua auditoria](RELATORIO-REVISAO-6.md) partem da revisão 5, commit `c62c89b`. O cartão Hoje usa a estrada em relevo aprovada. Veja também a [execução dos testes](TESTES-REVISAO-6.txt). A arte em `assets/marca.png` é a fonte dos ícones gerados por `npm run build`.
 
 ## Como avaliar
 
 Fora do endereço oficial, a versão abre em modo de teste. Há três perfis fictícios em **Perfil**. No celular use **Mais → Perfil** ou toque em **Modo de teste**. Cada perfil tem seu próprio armazenamento neste navegador. O perfil Completo simula o dono, o Semanal folga na segunda e usa o extra, e o Só Uber permite testar uma fonte única. O botão de restauração repõe os exemplos do perfil. Não use dados financeiros reais no teste.
 
-1. Em Hoje, toque no + de uma fonte. Adicione centavos ou use os valores rápidos. Depois use Várias fontes para adicionar os totais de dois aplicativos de uma vez.
+1. Em Hoje, toque no + de uma fonte. Pix vem selecionado nos formulários de ganho e de venda. Dinheiro continua disponível à direita. Adicione centavos ou use os valores rápidos. Depois use Várias fontes para adicionar os totais de dois aplicativos de uma vez.
 2. Crie uma fonte em Novo lançamento ou em Perfil. Lance, ajuste, renomeie e oculte. Confira a mesma origem na semana expandida, no resumo, no calendário e nos recordes. Ocultar preserva os lançamentos passados.
-3. Abra um dia pelo calendário. Confira o dia no lançamento e use Fechar o dia para km e horas. O contador do mês pode ser informado em Metas ou no mês do calendário.
+3. Abra um mês no Calendário e escolha uma semana. Abra um dia e use Voltar para hoje ou o botão Voltar do celular. Confira o dia no lançamento e use Fechar o dia para km e horas. O contador do mês pode ser informado em Metas ou no mês do calendário.
 4. No perfil Completo, confira uma pendência de banco em Lançamentos. Altere a data e a fonte antes de confirmar. A confirmação da demonstração é local.
 5. Registre uma venda no Pix às 23h50 e um Pix às 00h10 na mesma jornada. Confira que ficam separados. Para testar a conciliação automática, registre uma segunda venda às 00h20 de valor inferior ao Pix. Divida o saldo. O valor pendente só conta para o recorde do produto até a confirmação.
 6. Alterne os perfis, recarregue a página e confira o retorno ao lugar anterior. Teste a instalação em um navegador com suporte a PWA.
@@ -26,16 +26,16 @@ Fora do endereço oficial, a versão abre em modo de teste. Há três perfis fic
 | Produto | Perfil → Produto e custo unitário. Nome, preço, custo, banco e ativação. No +, quantidade, acréscimo, data, hora, dinheiro ou Pix. Quantidade e livre permanecem nos resumos. |
 | Pix e banco | Extrato e avisos. Classificação, divisão parcial, janela de duas horas e confirmação manual da venda. A lista bancária permite confirmar, corrigir a fonte e o dia ou ignorar. A ponte usa a data da transação ajustada às 04h. Quando a instituição informa só o repasse, a data da corrida depende da correção manual. |
 | Avisos | Hoje, sino e Contas. Já paguei ou Já recebi continua disponível. Contas mantém carteira, saldos, investimentos, cartões, despesas fixas, recebimentos, totais atuais e futuros, parcelas e quitação. |
-| Metas | Hoje mostra o progresso do plano atual. Toque para uma explicação e para ver a distribuição pelos dias restantes. Metas mantém dias gerais e do mês, folgas da semana, quantidade de folgas e teste do extra. |
+| Metas | Hoje mostra a cota calculada a partir da semana e o ritmo independente de cada prazo. A recuperação do mês fica separada. Toque para uma explicação e para ver a distribuição pelos dias restantes. Metas mantém dias gerais e do mês, folgas da semana, quantidade de folgas e teste do extra. |
 | Semana | Gráfico diário navegável, com tabela em Detalhes da semana. Mostra ganhos por fonte, horas, km e extra. O R$/km da semana usa os km registrados nos dias. O do mês usa o contador mensal ou, para meses exclusivamente históricos, o km importado. O do ano aparece no calendário com a quilometragem registrada no ano. |
-| Calendário | Anos, meses, grade de dias, lançamentos e dados antigos. Há entrada em dias vazios. Agregados importados aparecem como referência se também houver lançamentos detalhados, sem duplicar totais. Meses fechados permanece em Lançamentos. |
+| Calendário | Anos, meses, semanas com subtotais, grade de dias, lançamentos e dados antigos. Há entrada em dias vazios. Agregados importados aparecem como referência se também houver lançamentos detalhados, sem duplicar totais. Meses fechados permanece em Lançamentos. |
 | Resumo e recordes | Resumo em Metas, com origem, horas, médias e ganho por hora. Recordes ganhou seção própria com atalho em Metas, gerais, por ano e ajuste da base. Uber/99 legado continua separado. |
-| Perfil | Fontes, produto, dados, exportação e importação do backup ou formato antigo, link de configuração, limpeza do aparelho. Na versão conectada também há Google, sair, chaves locais, estado de sincronização, notificações e reparo de inscrição. |
+| Perfil | Fontes, produto, tutoriais de conexão e ícone, dados, exportação e importação do backup ou formato antigo, link de configuração, limpeza do aparelho. Na versão conectada também há Google, sair, chaves locais, estado de sincronização, notificações e reparo de inscrição. |
 | Desenvolvedor | Só o dono. Dias, último lançamento, total mensal, composição e total geral dos lançamentos confirmados. O teste exibe um exemplo fictício. |
 
 ## Dias trabalhados
 
-Somente jornadas com soma de ganhos confirmados acima de R$ 100,00 contam como trabalhadas. Gastos, ajustes e pendências ficam fora dessa soma. A regra vale para o calendário, as médias, o cálculo da meta, o extra de folga e os resumos do dono. Um dia de R$ 100,00 mantém esse ganho nos totais e acrescenta zero dias. Um agregado importado sem detalhes conserva a contagem fornecida.
+Somente jornadas com soma de ganhos confirmados acima de R$ 100,00 contam como trabalhadas. Gastos, ajustes e pendências ficam fora dessa soma. A regra vale para o calendário, as médias, o cálculo da meta e os resumos do dono. No teste de extra de folga permanece a regra especial aprovada na revisão 5. Qualquer ganho positivo conta para esse teste. Um dia de R$ 100,00 mantém esse ganho nos totais e acrescenta zero dias. Um agregado importado sem detalhes conserva a contagem fornecida.
 
 ## Compatibilidade e limites
 
@@ -66,3 +66,6 @@ Com as dependências instaladas, Python com Playwright e o executável `chromium
 - `python tests/app.py` usa Playwright e Chromium. Verifica larguras de 320 a 1.400 px, lançamentos, fonte, lote, banco simulado, Pix, planos, calendário, parcelas, PWA offline, isolamento, fusão e virada do dia.
 - `python tests/sync.py` e `python tests/sync.py --min` simulam a interface Supabase com estado legado, erros de leitura e escrita, concorrência, revisão de conflito e troca de conta.
 - `node tests/banco.mjs` usa @electric-sql/pglite em memória. Verifica as políticas de acesso com identidades simuladas, repetição da confirmação, data, guardião e resumo. Não conecta o banco real.
+
+- `python tests/revisao6.py` e `python tests/revisao6.py --min` exercitam a revisão em Chromium móvel com dados de teste, incluindo a troca de perfil.
+- `node tests/ponte6.mjs` compila a função da ponte e testa os adaptadores com respostas simuladas, sem segredos nem tráfego de produção.

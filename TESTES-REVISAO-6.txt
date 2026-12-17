@@ -1,0 +1,66 @@
+
+> test
+> npm run build && python tests/app.py && python tests/sync.py && python tests/sync.py --min && node tests/banco.mjs && node tests/ponte6.mjs && python tests/revisao6.py && python tests/revisao6.py --min && python tests/demo.py
+
+
+> build
+> node build.mjs
+
+OK · SDK minificado servido localmente
+OK · HTTP app.min.js 147330 bytes · SHA256 b1f7aae84bcc437923f5dfacc3207ababde8aaae6d69095efeb4f27416d6ad39
+PWA instalado · ícones e abertura OK
+Fontes, lançamento conjunto, ajuste, banco, Pix e produto OK
+OK · dias acima de R$ 100 · 8,86 / 100 / 100,01 / soma acima / soma exata · meta, calendário, folga e 260 → 243 sintético
+OK · interrupção por saldo, meia-noite, defesa dos recordes e ações dos estados vazios
+OK · ajustes, catálogo, horas, mês híbrido e taxas da semana e do ano
+Planos, calendário, parcelas, PWA offline e isolamento dos perfis OK
+Fusão, conflito e exclusão OK
+Tempos de montagem em ms {'500': 2, '5000': 6, '20000': 14}
+Virada às 04h OK
+OK · sincronização com os fontes
+OK · normalização de três perfis legados e isolamento de registros inválidos
+OK · RPC ausente, erro de permissão e retomada de confirmação
+OK · migração automática de lançamento pendente e lugar, sem compartilhamento
+OK · cópia ilegível preservada e migração sem sessão após identificar a conta
+OK · cópia 40 corrompida, download, isolamento, base danificada e valores pt-BR
+OK · calendário e chaves auxiliares inválidas, pendência de outra aba
+OK · dois aparelhos, mesmo Pix integral, divisão parcial, venda e lançamento independente
+OK · entrada do build 39, leitura e escrita recusadas, corrida, conflito e segunda conta
+OK · sincronização com app.min.js intacto · SHA256 b1f7aae84bcc437923f5dfacc3207ababde8aaae6d69095efeb4f27416d6ad39
+OK · normalização de três perfis legados e isolamento de registros inválidos
+OK · RPC ausente, erro de permissão e retomada de confirmação
+OK · migração automática de lançamento pendente e lugar, sem compartilhamento
+OK · cópia ilegível preservada e migração sem sessão após identificar a conta
+OK · cópia 40 corrompida, download, isolamento, base danificada e valores pt-BR
+OK · calendário e chaves auxiliares inválidas, pendência de outra aba
+OK · dois aparelhos, mesmo Pix integral, divisão parcial, venda e lançamento independente
+OK · entrada do build 39, leitura e escrita recusadas, corrida, conflito e segunda conta
+OK · remoções dos mapas, chaves antigas e ajuste sem ganho no dia
+OK · RLS, confirmação repetida, data, guardião, fonte e resumo restrito
+OK · 8 jornadas em dono_resumo e dono_resumo_v40 · corte estrito, gastos, ajustes e pendentes
+OK · ponte isolada · quatro bancos, tipos e finais, paginação, falha parcial, CAS, fatura, investimentos e exclusões
+OK · H.Forte · só crédito efetivado, 04h, histórico, push por inscrição, expiração, nova tentativa e deduplicação
+Revisão 6 · fontes
+OK · arte 02, ícones, calendário, voltar em camadas e retorno em um toque às 03:59:59 e 04:00
+OK · Pix à esquerda e selecionado nos dois formulários, Dinheiro, venda aguardando e confirmada
+OK · guias, aviso H.Forte persistente e reconhecimento sem conciliação
+OK · dia, semana e mês independentes, atrasos, folgas, ajuste, extra, fronteiras e fatura
+OK · histórico separado por perfil
+Revisão 6 · minificado
+OK · arte 02, ícones, calendário, voltar em camadas e retorno em um toque às 03:59:59 e 04:00
+OK · Pix à esquerda e selecionado nos dois formulários, Dinheiro, venda aguardando e confirmada
+OK · guias, aviso H.Forte persistente e reconhecimento sem conciliação
+OK · dia, semana e mês independentes, atrasos, folgas, ajuste, extra, fronteiras e fatura
+OK · histórico separado por perfil
+OK · demonstração isolada sem SDK no HTML, cache ou arquivos
+OK · HTTP app.min.js 146926 bytes · SHA256 eb5337f844986035f76df67e816ad6a9743a7424293ef45c460211637443e169
+PWA instalado · ícones e abertura OK
+Fontes, lançamento conjunto, ajuste, banco, Pix e produto OK
+OK · dias acima de R$ 100 · 8,86 / 100 / 100,01 / soma acima / soma exata · meta, calendário, folga e 260 → 243 sintético
+OK · interrupção por saldo, meia-noite, defesa dos recordes e ações dos estados vazios
+OK · ajustes, catálogo, horas, mês híbrido e taxas da semana e do ano
+Planos, calendário, parcelas, PWA offline e isolamento dos perfis OK
+Fusão, conflito e exclusão OK
+Tempos de montagem em ms {'500': 3, '5000': 7, '20000': 19}
+Virada às 04h OK
+Código de saída 0

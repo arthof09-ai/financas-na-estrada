@@ -27,6 +27,7 @@ if (demo) {
     ...[
       "dm.woff2",
       "estrada.svg",
+      "estrada-proposta.svg",
       "icons.svg",
       "LICENSE-dm-sans",
       "LICENSE-lucide-static",
@@ -39,10 +40,10 @@ if (demo) {
 // nos tamanhos de instalação, sem redesenhar a letra.
 const marca = readFileSync("assets/marca.png").toString("base64");
 for (const [arquivo, lado] of [
-  ["icon-192.png", 192],
-  ["icon-512.png", 512],
-  ["apple-touch-icon.png", 180],
-  ["maskable-512.png", 512],
+  ["icon-192-f40r6.png", 192],
+  ["icon-512-f40r6.png", 512],
+  ["apple-touch-icon-f40r6.png", 180],
+  ["maskable-512-f40r6.png", 512],
 ]) {
   // A máscara circular do Android exige toda a letra no raio de 40%.
   // Espelhar apenas as bordas verdes para completar a margem de segurança.

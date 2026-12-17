@@ -315,6 +315,36 @@ function linhaLancamento(l) {
     .join(" · ");
   return `<button class="linha tocavel" data-lanc="${esc(l.id)}">${marcaFonte(l.fonte)}<span>${esc(FONTES[l.fonte].nome)}<small>${esc(desc)}</small></span><b class="${negativo ? "valor-neg" : "valor-pos"}">${negativo ? "−" : "+"} ${fmt(l.valor)}</b>${ic("chevron-right", 16)}</button>`;
 }
+// No limite do mês cada semana contribui só com a sua parte.
+function semanasDoMes(mes, importado, aberta) {
+  const fim = diasNoMes(mes),
+    hoje = hojeISO();
+  const blocos = [];
+  for (let primeiro = 1; primeiro <= fim;) {
+    const inicio = mes + "-" + pad(primeiro);
+    const ultimo = Math.min(
+      fim,
+      primeiro + 6 - diffDias(segundaDe(inicio), inicio),
+    );
+    const expandida = aberta === inicio;
+    let subtotal = 0,
+      linhas = "";
+    for (let i = primeiro; i <= ultimo; i++) {
+      const data = mes + "-" + pad(i);
+      const valor = somaDia(data).entrou;
+      subtotal = r2(subtotal + valor);
+      if (expandida)
+        linhas += `<button class="linha dia-semana" data-cal="dia:${data}" ${data > hoje ? "disabled" : ""}><span>${rotuloDia(data)}</span><b>${valor || lancDia(data).length ? fmt(valor) : "—"}</b></button>`;
+    }
+    const intervalo =
+      primeiro === ultimo ? "Dia " + primeiro : primeiro + " a " + ultimo;
+    blocos.push(
+      `<div class="bloco-semana"><button class="linha" aria-expanded="${expandida}" data-cal="semana:${inicio}"><b>${intervalo}</b><span class="valor-pos">${importado ? "Sem detalhe" : fmt(subtotal)}</span>${ic(expandida ? "chevron-down" : "chevron-right", 18)}</button>${linhas}</div>`,
+    );
+    primeiro = ultimo + 1;
+  }
+  return `<div class="grupo semanas-mes"><h2>${ic("calendar-days")} Semanas do mês</h2><p class="pequeno">De segunda a domingo, só com os dias deste mês.${importado ? " O total importado não tem divisão por semana." : ""}</p>${blocos.join("")}</div>`;
+}
 function gradeMes(mes) {
   const inicio = mes + "-01";
   return `<div class="grupo"><div class="gradeMes">${["S", "T", "Q", "Q", "S", "S", "D"].map((t) => `<b>${t}</b>`).join("")}${Array.from(
@@ -456,7 +486,11 @@ function render() {
     home = sec === "hoje";
   const nome =
     sessao.user.user_metadata?.full_name || sessao.user.email.split("@")[0];
-  const pend = avisosVencimento().length + bancoPendentes.length + S.pix.length;
+  const pend =
+    pagamentosEmpresa().length +
+    avisosVencimento().length +
+    bancoPendentes.length +
+    S.pix.length;
   $("#menuSecoes").innerHTML = SECOES_ATIVAS.map((s) => nav(s.id)).join("");
   $("#sideFooter").innerHTML =
     `<button class="flex" data-go="perfil">${ic(DEMO ? "layers" : pendente ? "cloud-off" : "cloud-check")}${DEMO ? "Modo de teste" : pendente ? "Sincronização pendente" : ultimaSyncOk ? "Sincronizado" : "Conectando…"}</button>
@@ -495,6 +529,7 @@ function render() {
   secoes[sec][2]();
   acessibilidade($("#tela-" + sec));
   guardarLugar();
+  registrarNavegacao();
 }
 function estadoInicial(icone, titulo, orientacao, acao, atributos) {
   return `<div class="vazio"><span class="simboloVazio">${ic(icone, 24)}</span><div><strong>${esc(titulo)}</strong><p>${esc(orientacao)}</p><button class="link" ${atributos}>${esc(acao)} ${ic("chevron-right", 16)}</button></div></div>`;
@@ -502,7 +537,13 @@ function estadoInicial(icone, titulo, orientacao, acao, atributos) {
 function pendencias() {
   const avisos = avisosVencimento();
   const pix = S.pix.filter((p) => p.restante > 0);
-  return `${bancoErro || bancoPendentes.length ? `<button data-go="lancamentos" class="linha pend">${ic("landmark")}<span>${bancoErro ? "Verificar banco" : "Do banco · " + bancoPendentes.length + " a confirmar"}</span>${ic("chevron-right")}</button>` : ""}
+  return `${pagamentosEmpresa()
+    .map(
+      ([id, a]) =>
+        `<div class="linha aviso-item"><span>Você já viu que chegou <b>${fmt(a.valor)}</b> da <b>H.Forte</b> em ${dataCurta(a.data)}?<small>Confira o movimento no extrato.</small></span><button class="btn peq sec" data-visto="${esc(id)}">Já vi</button></div>`,
+    )
+    .join("")}
+ ${bancoErro || bancoPendentes.length ? `<button data-go="lancamentos" class="linha pend">${ic("landmark")}<span>${bancoErro ? "Verificar banco" : "Do banco · " + bancoPendentes.length + " a confirmar"}</span>${ic("chevron-right")}</button>` : ""}
  ${pix.length ? `<button data-go="lancamentos" class="linha pend">${ic("banknote")}<span>Pix a classificar · ${fmt(pix.reduce((t, p) => t + p.restante, 0))}</span>${ic("chevron-right")}</button>` : ""}
  ${avisos.map((a) => `<div class="linha aviso-item"><span>${a.html}</span><button class="btn peq sec" data-pago="${a.acao.tipo}:${esc(a.acao.id)}">${a.acao.rotulo}</button></div>`).join("")}`.trim();
 }
@@ -514,9 +555,9 @@ function pagarAviso(ref) {
   );
   if (!c) return;
   const v = cartao
-    ? proximoVencimento(c.vencDia, hojeISO(), c.pagoCiclo)
+    ? vencimentoCartao(c, hojeISO())
     : vencimentoCompromisso(c, hojeISO());
-  if (!v.pago && !v.futura) {
+  if (!v.pago && !v.futura && !v.semCobranca) {
     c.pagoCiclo = v.ciclo;
     guardar();
     toast("Pagamento ou recebimento registrado");
@@ -524,9 +565,136 @@ function pagarAviso(ref) {
   fecharModal();
   render();
 }
+// A cota começa com a dívida da semana ANTES de hoje. Descontar a diária
+// uma segunda vez encolheria a meta a cada lançamento. O mês tem ritmo próprio.
+function prazosMeta(dia = hojeISO()) {
+  const mes = mesDe(dia),
+    seg = segundaDe(dia),
+    passado = diffDias(seg, dia);
+  const ganhoHoje = somaDia(dia).entrou,
+    plano = planoDoMes(mes, dia);
+  const p = paramsMeta(dia, ganhoMesAte(mes, dia), ganhoHoje);
+  const m = calcMeta(p);
+  const ef = extraFolgaDaSemana(seg, dia, true);
+  const folgas =
+    plano.modo === "semana"
+      ? S.settings.folgasSemana.length
+      : S.settings.folgasPorSemana;
+  const previstos = Math.max(1, 7 - folgas);
+  let trabalhados = 0;
+  for (let i = 0; i < passado; i++)
+    if (diaTrabalhado(somaDias(seg, i)) && !ef.extraDatas.has(somaDias(seg, i)))
+      trabalhados++;
+  const extraHoje = ef.extraDatas.has(dia);
+  const restantes = Math.max(
+    0,
+    Math.min(7 - passado - Number(extraHoje), previstos - trabalhados),
+  );
+  const hojeConta = ef.extraDatas.has(dia) ? 0 : ganhoHoje;
+  const antes = r2(ef.totalConta - hojeConta);
+  const faltaSemana = Math.max(0, r2(m.semanal - ef.totalConta));
+  const faltaInicial = Math.max(0, r2(m.semanal - antes));
+  // Em folga sem jornada disponível, sinalizamos o saldo para recuperar.
+  const alvoHoje = faltaInicial
+    ? Math.max(0.01, r2(faltaInicial / Math.max(1, restantes)))
+    : 0;
+  const faltaHoje = Math.min(
+    faltaSemana,
+    Math.max(0, r2(alvoHoje - hojeConta)),
+  );
+  const esperadoSemana = r2(
+    (m.semanal *
+      Math.min(previstos, previstos - restantes + Number(!extraHoje))) /
+      previstos,
+  );
+  const saldoSemana = r2(ef.totalConta - esperadoSemana);
+  return {
+    ...m,
+    ef,
+    previstos,
+    trabalhados,
+    restantes,
+    hojeConta,
+    ganhoHoje,
+    alvoHoje,
+    faltaHoje,
+    faltaSemana,
+    antes,
+    saldoSemana,
+    saldoHoje: r2(hojeConta - alvoHoje),
+    extraHoje,
+  };
+}
+function situacaoMeta(saldo) {
+  return saldo === 0
+    ? "No ritmo"
+    : (saldo > 0 ? "Adiantado em " : "Atrasado em ") + fmt(Math.abs(saldo));
+}
+function linhasMetas(m) {
+  const { ef, faltaSemana, faltaHoje, restantes } = m;
+  const dias =
+    restantes === 1 ? "1 dia de trabalho" : restantes + " dias de trabalho";
+  const distribuicao = restantes
+    ? `${dias} até domingo${m.extraHoje ? ", sem contar o extra de hoje" : ", incluindo hoje"}.`
+    : "Sem dias de trabalho disponíveis no plano. O valor é o saldo da semana, caso trabalhe na folga.";
+  const explicacao = `Antes de hoje, contavam ${fmt(m.antes)} para a semana. ${m.trabalhados} de ${m.previstos} dias de trabalho já usados. ${distribuicao} A cota divide o que faltava ao começar a jornada. Os ganhos de hoje abatem essa cota uma vez. A diária do plano é ${fmt(m.diaria)}.`;
+  const resumoSem = `Meta de ${fmt(m.semanal)}, proporcional a sete dias do mês. ${distribuicao} ${restantes && faltaSemana ? "A média do saldo atual é " + fmt(faltaSemana / restantes) + " por dia." : ""} O extra de folga fica fora desta conta.`;
+  const resumoMes = `Meta de ${fmt(S.settings.metaMes)}. Para diluir o saldo até o fim do mês, faltam em média ${fmt(m.espalhadoMes)} por dia de calendário, incluindo hoje. Para recuperar o ritmo do mês hoje, faltam ${fmt(m.faltaRitmo)}.`;
+  function linha(nome, estado, exp, feito, total, detalhe) {
+    const pct = Math.min(100, Math.max(0, (100 * feito) / total));
+    return `<button class="objetivo" data-info="${esc(exp)}" data-titulo="${nome}">
+    <span class="entre"><b>${nome}</b><span>${estado}</span></span>
+    <span class="barra"><i style="width:${pct}%"></i></span>
+    <small class="entre"><span>${fmt(feito)} de ${fmt(total)}</span><b>${Math.floor(pct)}%</b></small>
+    <small class="ritmo">${detalhe}</small></button>`;
+  }
+  const hoje = m.extraHoje
+    ? `<button class="objetivo" data-info="${esc(resumoSem)}" data-titulo="Extra de folga">
+    <span class="entre"><b>Hoje · Extra</b><span>${fmt(m.ganhoHoje)}</span></span>
+    <small class="ritmo">${!faltaSemana ? "Semana coberta" : restantes ? "Próxima jornada · " + fmt(m.alvoHoje) : "Faltam " + fmt(faltaSemana) + " na semana"}</small>
+    <small class="ritmo">Conta no mês. O extra pode mudar até domingo.</small></button>`
+    : m.alvoHoje > 0
+      ? linha(
+          "Hoje",
+          faltaHoje ? "Faltam " + fmt(faltaHoje) : "Cota feita",
+          explicacao,
+          m.hojeConta,
+          m.alvoHoje,
+          (restantes
+            ? situacaoMeta(m.saldoHoje)
+            : "Cota de trabalho esgotada") +
+            (!faltaHoje && faltaSemana
+              ? " · Faltam " + fmt(faltaSemana) + " na semana"
+              : ""),
+        )
+      : `<button class="objetivo" data-info="${esc(resumoSem)}" data-titulo="Hoje"><span class="entre"><b>Hoje</b><span>${faltaSemana ? "Recuperar " + fmt(faltaSemana) : "Semana coberta"}</span></span><small class="ritmo">Ganhos de hoje · ${fmt(m.ganhoHoje)}</small></button>`;
+  return (
+    hoje +
+    linha(
+      "Semana",
+      faltaSemana ? "Faltam " + fmt(faltaSemana) : "Semana alcançada",
+      resumoSem,
+      ef.totalConta,
+      m.semanal,
+      situacaoMeta(m.saldoSemana),
+    ) +
+    linha(
+      "Mês",
+      m.faltaMes ? "Faltam " + fmt(m.faltaMes) : "Mês alcançado",
+      resumoMes,
+      m.ganhoMes,
+      S.settings.metaMes,
+      situacaoMeta(m.saldoMes),
+    ) +
+    `<div class="referencias"><span>Diária do plano <b>${fmt(m.diaria)}</b></span>
+    <span>Para recuperar o ritmo do mês hoje <b>${m.faltaRitmo ? fmt(m.faltaRitmo) : "Em dia"}</b></span></div>` +
+    (ef.ligado
+      ? `<button class="link" data-titulo="Extra de folga" data-info="${ef.qtdExtra === 1 ? "1 dia extra" : ef.qtdExtra + " dias extras"} nesta semana. O extra fica no dia e no mês. O cálculo da semana pode mudar até domingo.">${ic("star")} Extra de folga · ${fmt(ef.totalExtra)}</button>`
+      : "")
+  );
+}
 function metasHoje() {
   const dia = hojeISO(),
-    mes = mesDe(dia),
     alvo = S.settings.metaMes;
   const top = `<h2>${ic("target", 22)} ${UI.dia === dia ? "Suas metas" : "Metas atuais"}<button class="link acao" data-go="metas">Detalhes ${ic("chevron-right", 16)}</button></h2>`;
   if (!alvo)
@@ -534,51 +702,7 @@ function metasHoje() {
       top +
       '<p>Defina seu plano para acompanhar o dia, a semana e o mês.</p><button data-go="metas" class="btn">Definir meta</button>'
     );
-  const m = calcMeta(
-    paramsMeta(dia, ganhoMesAte(mes, dia), somaDia(dia).entrou),
-  );
-  const seg = segundaDe(dia),
-    ef = extraFolgaDaSemana(seg),
-    restantes = diffDias(dia, somaDias(seg, 6)) + 1;
-  const faltaSem = Math.max(0, r2(m.semanal - ef.totalConta));
-  const dados = [
-    [
-      "Hoje",
-      m.faltaRitmo,
-      `A diária do plano é ${fmt(m.diaria)}. O valor a buscar considera os ganhos acumulados e os dias planejados até hoje.`,
-      somaDia(dia).entrou,
-      m.alvoRitmo,
-    ],
-    [
-      "Semana",
-      faltaSem,
-      `Meta de ${fmt(m.semanal)}. ${restantes === 1 ? "Resta 1 dia" : "Restam " + restantes + " dias"}, contando hoje. Faltam em média ${fmt(faltaSem / restantes)} por dia até domingo. O extra de folga fica fora desta conta.`,
-      ef.totalConta,
-      m.semanal,
-    ],
-    [
-      "Mês",
-      m.faltaMes,
-      `Meta de ${fmt(alvo)}. A média até o fim do mês é ${fmt(m.espalhadoMes)} por dia de calendário, contando hoje.`,
-      m.ganhoMes,
-      alvo,
-    ],
-  ];
-  const linha = ([nome, falta, exp, feito, total], i) => {
-    const pct =
-      total > 0 ? Math.min(100, Math.max(0, (feito / total) * 100)) : 100;
-    return `<button class="objetivo" data-info="${esc(exp)}" data-titulo="${nome}">
- <span class="entre"><b>${nome}</b><span>${falta > 0 ? "Faltam " + fmt(falta) : "Meta alcançada"}</span></span>
- <span class="barra"><i style="width:${pct}%"></i></span>
- <small class="entre"><span>${fmt(feito)} de ${fmt(total)}</span><b>${Math.floor(pct)}%</b></small></button>`;
-  };
-  return (
-    top +
-    dados.map(linha).join("") +
-    (ef.ligado
-      ? `<button class="link" data-titulo="Extra de folga" data-info="${ef.qtdExtra === 1 ? "1 dia extra" : ef.qtdExtra + " dias extras"} nesta semana. O extra fica no dia e no mês. O cálculo da semana pode mudar até domingo.">${ic("star")} Extra de folga · ${fmt(ef.totalExtra)}</button>`
-      : "")
-  );
+  return top + linhasMetas(prazosMeta(dia));
 }
 function semana(dia) {
   const seg = segundaDe(dia),
@@ -600,11 +724,12 @@ function semana(dia) {
   const maior = Math.max(1, ...dias.map((x) => x.g));
   const rk = detalheMesDados(mesDe(dia));
   const metaSemana = r2((S.settings.metaMes * 7) / diasNoMes(mesDe(dia)));
+  const ateHoje = extraFolgaDaSemana(seg, hojeISO(), true);
   return `<h2>${ic("chart-column", 22)} Semana <span class="acao pequeno">${dataCurta(seg).slice(0, 5)} a ${dataCurta(dias[6].d).slice(0, 5)}</span></h2>
  <strong class="semtotal">${fmt(ef.totalSemana)}</strong>
  <div class="grafico">${dias.map(({ d, nome, g }) => `<button aria-label="${nome} ${fmt(g)}" title="${fmt(g)}" data-dia="${d}" class="${d === dia ? "selecionado" : ""}" ${d > hojeISO() ? "disabled" : ""}><span><i style="height:${Math.max(2, (100 * g) / maior)}%"></i></span>${nome}${ef.extraDatas.has(d) ? "*" : ""}</button>`).join("")}</div>
  <details><summary>Detalhes da semana</summary>
- ${metaSemana > 0 ? `<p class="pequeno">Meta de ${fmt(metaSemana)} · faltam ${fmt(Math.max(0, r2(metaSemana - ef.totalConta)))}</p>` : ""}
+ ${metaSemana > 0 ? `<p class="pequeno">Meta de ${fmt(metaSemana)} · faltam ${fmt(Math.max(0, r2(metaSemana - ateHoje.totalConta)))}</p>` : ""}
  <div class="scroll"><table class="semana"><thead><tr><th>Dia</th><th>Ganhos</th><th>Km</th><th>Horas</th></tr></thead><tbody>
  ${dias.map(({ d, nome, g, info }) => `<tr><td>${nome} ${dataCurta(d).slice(0, 5)}${ef.extraDatas.has(d) ? "*" : ""}</td><td>${fmt(g)}</td><td>${info.km || "—"}</td><td>${info.horas ? fmtHoras(info.horas) : "—"}</td></tr>`).join("")}</tbody>
  <tfoot><tr><td>Total</td><td>${fmt(ef.totalSemana)}</td><td>${r2(km) || "—"}</td><td>${fmtHoras(horas)}</td></tr></tfoot></table></div>
@@ -615,7 +740,7 @@ function semana(dia) {
        `<div class="linha">${esc(FONTES[f].nome)}<b>${fmt(fontes[f])}</b></div>`,
    )
    .join("")}
- ${ef.ligado ? `<p>* Extra de folga · ${fmt(ef.totalExtra)}. Para a meta semanal contam ${fmt(ef.totalConta)}.</p>` : ""}
+ ${ef.ligado ? `<p>* Extra de folga · ${fmt(ateHoje.totalExtra)}. Para a meta semanal contam ${fmt(ateHoje.totalConta)}.</p>` : ""}
  <div class="linha"><span>R$/km da semana<small>Km anotados nos dias</small></span><b>${km > 0 ? fmt(ef.totalSemana / km) : "—"}</b></div>
  <button class="link" data-mes="${mesDe(dia)}">R$/km do mês · ${rk.km ? fmt(rk.total / rk.km) : "informar contador"}</button></details>`;
 }
@@ -634,9 +759,10 @@ function renderHoje() {
   );
   const horaOrdem = (h) => (h ? horaMin(h) : -1);
   $("#tela-hoje").innerHTML = `
- <div class="hero"><div class="rotulo">Ganhos do dia</div>
+ <div class="hero"><div class="rotulo">${dia === hojeISO() ? "Ganhos do dia" : `Ganhos de <time datetime="${dia}">${dia.split("-").reverse().join("/")}</time>`}</div>
  <strong>${fmt(entrou)}</strong>
  <div class="balanco"><div>${ic("arrow-up-right", 17)} Gastos<b>${fmt(saiu)}</b></div><div>${ic("wallet", 16)} Sobrou<b>${fmt(sobrou)}</b></div></div>
+ ${dia !== hojeISO() ? `<button class="btn voltar-hoje" data-go="hoje">${ic("calendar-days", 18)} Voltar para hoje</button>` : ""}
  </div>
  <div class="grupo metas">${metasHoje()}</div>
  <div class="grupo fontes"><h2>${ic("layers", 22)} De onde veio<button class="link acao" data-go="perfil">Gerenciar</button></h2>

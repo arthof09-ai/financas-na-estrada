@@ -1,0 +1,248 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 520 280" role="img" aria-labelledby="titulo descricao">
+  <title id="titulo">Finanças na Estrada — Amanhecer na serra</title>
+  <desc id="descricao">Uma estrada em S com bordas de marfim e faixas douradas atravessa colinas verde-esmeralda e pinheiros em direção ao sol. À esquerda, uma área verde escura para os totais.</desc>
+  <defs>
+    <!-- Luz ambiente e textura do esmalte -->
+    <radialGradient id="ceu" cx=".78" cy=".32" r=".51" gradientTransform="translate(0 -.256) scale(1 1.8)">
+      <stop stop-color="#ffe599"/>
+      <stop offset=".095" stop-color="#f2ab35"/>
+      <stop offset=".16" stop-color="#ac852c"/>
+      <stop offset=".26" stop-color="#436128"/>
+      <stop offset=".4" stop-color="#13512d"/>
+      <stop offset=".62" stop-color="#033c26"/>
+      <stop offset="1" stop-color="#00291d"/>
+    </radialGradient>
+    <linearGradient id="reserva">
+      <stop stop-color="#073f39"/>
+      <stop offset=".12" stop-color="#073f39" stop-opacity=".62"/>
+      <stop offset=".27" stop-color="#003026" stop-opacity=".04"/>
+      <stop offset=".39" stop-color="#00291d" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="nevoa">
+      <stop offset=".385" stop-color="#00291d"/>
+      <stop offset=".47" stop-color="#00291d" stop-opacity=".25"/>
+      <stop offset=".56" stop-color="#00291d" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="verniz" x1="0" y1="0" x2=".12" y2="1">
+      <stop stop-color="#ffce62" stop-opacity="0"/>
+      <stop offset=".13" stop-color="#fff4de" stop-opacity=".5"/>
+      <stop offset=".54" stop-color="#fff8ed"/>
+      <stop offset="1" stop-color="#fffdf6"/>
+    </linearGradient>
+    <linearGradient id="faixa" x1=".35" y1="0" x2=".67" y2="1">
+      <stop stop-color="#fff6b8"/><stop offset=".17" stop-color="#ffc226"/>
+      <stop offset=".49" stop-color="#ffac04"/><stop offset=".87" stop-color="#f99100"/>
+      <stop offset="1" stop-color="#dc7103"/>
+    </linearGradient>
+    <filter id="aura" x="-50%" y="-100%" width="200%" height="300%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+    <filter id="luz" x="-50%" y="-100%" width="200%" height="300%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+    <filter id="sombra" x="-50%" y="-80%" width="200%" height="280%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <filter id="grao" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".54 .33" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <!-- Sol e luz nas cristas da serra -->
+    <linearGradient id="ouro" x1="0" y1="0" x2=".65" y2="1">
+      <stop stop-color="#fffde7"/>
+      <stop offset=".18" stop-color="#ffdf69"/>
+      <stop offset=".47" stop-color="#ffb515"/>
+      <stop offset=".68" stop-color="#ff9b03"/>
+      <stop offset="1" stop-color="#ffc237"/>
+    </linearGradient>
+    <linearGradient id="aro">
+      <stop stop-color="#ffce48"/>
+      <stop offset=".24" stop-color="#fffef8"/>
+      <stop offset=".62" stop-color="#fff6b8"/>
+      <stop offset="1" stop-color="#ff9705"/>
+    </linearGradient>
+    <linearGradient id="cume" x1="0" y1="0" x2=".12" y2="1">
+      <stop stop-color="#81bf77"/><stop offset=".2" stop-color="#287748"/>
+      <stop offset="1" stop-color="#0a4b2b"/>
+    </linearGradient>
+    <radialGradient id="longe" cx=".92" cy=".72" r=".76">
+      <stop stop-color="#dba133"/><stop offset=".26" stop-color="#7f9e42"/>
+      <stop offset=".58" stop-color="#186733"/><stop offset="1" stop-color="#003423"/>
+    </radialGradient>
+    <radialGradient id="nascente" cx=".1" cy=".55" r=".84">
+      <stop stop-color="#ffc336"/><stop offset=".28" stop-color="#709a3c"/>
+      <stop offset=".58" stop-color="#236c36"/><stop offset="1" stop-color="#00361e"/>
+    </radialGradient>
+    <radialGradient id="vale" cx=".77" cy=".1" r=".77">
+      <stop stop-color="#b28a24"/><stop offset=".26" stop-color="#4a892e"/>
+      <stop offset=".6" stop-color="#166e38"/><stop offset="1" stop-color="#034426"/>
+    </radialGradient>
+    <linearGradient id="poente">
+      <stop stop-color="#073f39" stop-opacity="0"/><stop offset=".21" stop-color="#003c29"/>
+      <stop offset=".32" stop-color="#ffd051"/><stop offset=".39" stop-color="#ffffde"/>
+      <stop offset=".49" stop-color="#ffa509"/><stop offset=".77" stop-color="#fbc453"/>
+      <stop offset="1" stop-color="#f9a620" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="fio">
+      <stop stop-color="#196839" stop-opacity="0"/><stop offset=".18" stop-color="#ffd854"/>
+      <stop offset=".47" stop-color="#fffeef"/><stop offset=".71" stop-color="#ffae09"/>
+      <stop offset="1" stop-color="#ffad09" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="reflexo">
+      <stop stop-color="#0db271" stop-opacity="0"/><stop offset=".25" stop-color="#08894a"/>
+      <stop offset=".41" stop-color="#d2ffae"/><stop offset=".5" stop-color="#fffacf"/>
+      <stop offset=".77" stop-color="#a0de69"/><stop offset="1" stop-color="#fff1a1"/>
+    </linearGradient>
+    <linearGradient id="encosta" x1=".62" y1="0" x2=".42" y2=".64">
+      <stop stop-color="#258647"/><stop offset=".19" stop-color="#00532c"/>
+      <stop offset=".52" stop-color="#003420"/><stop offset="1" stop-color="#00291d"/>
+    </linearGradient>
+    <linearGradient id="relva" x1=".55" y1="0" x2=".44" y2=".66">
+      <stop stop-color="#0d7940"/><stop offset=".22" stop-color="#004628"/>
+      <stop offset=".64" stop-color="#002e1b"/><stop offset="1" stop-color="#002316"/>
+    </linearGradient>
+    <radialGradient id="campo" cx=".85" cy=".14" r=".57">
+      <stop stop-color="#006333"/><stop offset=".4" stop-color="#004024"/>
+      <stop offset="1" stop-color="#00291d"/>
+    </radialGradient>
+    <path id="serra1" d="M914 235C1019 220 1029 186 1122 239S1248 305 1313 303"/>
+    <path id="serra2" d="M580 207C688 197 746 129 856 182S1005 253 1075 232Q1095 228 1122 239"/>
+    <path id="serra3" d="M1256 340C1419 354 1474 197 1621 237L1707 249"/>
+    <path id="serra4" d="M988 333C1156 337 1143 258 1311 326Q1388 358 1491 347"/>
+    <path id="serra5" d="M1210 398C1355 410 1372 344 1536 330Q1632 323 1707 288"/>
+    <path id="serra6" d="M496 313C710 334 752 173 941 287C1040 349 1110 352 1223 388Q1282 409 1433 417"/>
+    <path id="prado" d="M630 522Q882 363 1175 441"/>
+    <path id="colina" d="M1240 473C1447 457 1567 387 1707 361"/>
+    <path id="morro" d="M648 642Q954 428 1235 546"/>
+    <!-- Pinheiros em duas faces, com luz incidindo do horizonte -->
+    <linearGradient id="pinho" x1="0" y1=".36" x2="1" y2=".66">
+      <stop stop-color="#46c266"/><stop offset=".35" stop-color="#006338"/>
+      <stop offset=".76" stop-color="#003a20"/><stop offset="1" stop-color="#01532a"/>
+    </linearGradient>
+    <linearGradient id="folha" x1=".32" y1="1" x2=".72" y2="0">
+      <stop stop-color="#26aa55" stop-opacity=".3"/><stop offset=".56" stop-color="#fff394"/>
+      <stop offset="1" stop-color="#fffdde"/>
+    </linearGradient>
+    <g id="ramo">
+      <path d="M-44 119Q-20 83 0 0Q19 83 44 119Q19 115 0 92Q-17 111-44 119" fill="#00170d" transform="translate(1 6)" filter="url(#sombra)"/>
+      <path d="M0 0Q19 83 44 119Q20 113 0 93Z" fill="#002516"/>
+      <path d="M-44 119Q-21 83 0 0V93Q-17 111-44 119" fill="url(#pinho)"/>
+      <path d="M-44 119Q-21 83 0 0Q-15 78-44 119" fill="url(#folha)"/>
+      <path d="M-44 119Q-16 109 0 92Q-17 113-44 119" fill="#0b9852"/>
+    </g>
+    <g id="pinheiro">
+      <use xlink:href="#ramo" transform="translate(0 104) scale(1.98 1.28)"/>
+      <use xlink:href="#ramo" transform="translate(0 54) scale(1.43 1.18)"/>
+      <use xlink:href="#ramo"/>
+    </g>
+    <!-- Pista, filetes de marfim e sinalização de ouro -->
+    <linearGradient id="pista" x1=".36" y1="0" x2=".61" y2="1">
+      <stop stop-color="#446631"/><stop offset=".19" stop-color="#185331"/>
+      <stop offset=".42" stop-color="#00412a"/><stop offset=".86" stop-color="#002719"/>
+      <stop offset="1" stop-color="#00472a"/>
+    </linearGradient>
+    <radialGradient id="brilho" cx=".5" cy=".5" r=".5">
+      <stop stop-color="#43e988" stop-opacity=".52"/>
+      <stop offset=".47" stop-color="#20d36b" stop-opacity=".19"/>
+      <stop offset="1" stop-color="#16f282" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="marfim" x1=".15" y1="1" x2=".4" y2=".04">
+      <stop stop-color="#cbac78"/><stop offset=".12" stop-color="#ffedd5"/>
+      <stop offset=".24" stop-color="#fffbf0"/><stop offset=".43" stop-color="#eed6a9"/>
+      <stop offset=".62" stop-color="#fff1d4"/><stop offset=".8" stop-color="#ffd784"/>
+      <stop offset="1" stop-color="#ffeab0"/>
+    </linearGradient>
+    <linearGradient id="bisel" x1=".55" y1="0" x2=".46" y2="1">
+      <stop stop-color="#ffdf84"/><stop offset=".28" stop-color="#fff6cf"/>
+      <stop offset=".39" stop-color="#a57b38"/><stop offset=".5" stop-color="#f7d99d"/>
+      <stop offset=".74" stop-color="#fffcea"/><stop offset="1" stop-color="#946527"/>
+    </linearGradient>
+    <path id="eixo" d="M1423 416C1271 432 1210 454 1315 474C1470 504 1746 515 1631 937H430C670 656 1221 623 1217 550C1216 518 1071 507 1079 474Q1087 426 1423 416Z"/>
+    <path id="esquerda" d="M430 937C670 656 1221 623 1217 550C1216 518 1071 507 1079 474Q1087 426 1423 416Q1110 432 1106 471C1103 503 1253 503 1250 551C1244 625 805 645 575 937Z"/>
+    <path id="direita" d="M1423 416C1271 432 1210 454 1315 474C1470 504 1746 515 1631 937H1463C1657 559 1562 561 1293 478C1193 451 1249 432 1423 416Z"/>
+    <g id="margens">
+      <use xlink:href="#esquerda"/>
+      <use xlink:href="#direita"/>
+    </g>
+    <path id="linha" d="M1423 416Q1108 432 1106 471C1103 503 1253 503 1250 551C1244 625 805 645 575 937M1423 416C1249 432 1193 451 1293 478C1562 561 1657 559 1463 937"/>
+    <g id="faixas">
+      <path d="M1055 818Q1096 772 1160 730H1202Q1140 779 1106 818Z"/>
+      <path d="M1214 693L1296 645H1328L1252 693Z"/>
+      <path d="M1335 620Q1369 597 1376 581H1396Q1392 599 1363 620Z"/>
+      <path d="M1378 561Q1375 545 1350 532L1365 531Q1392 545 1397 561Z"/>
+      <path d="M1326 520L1282 505L1294 503L1342 518Z"/>
+      <path d="M1258 498L1222 487L1232 485L1271 496Z"/>
+      <path d="M1205 480Q1194 475 1189 469H1199Q1205 475 1216 478Z"/>
+      <path d="M1185 463Q1186 455 1200 450L1207 450Q1194 456 1193 462Z"/>
+      <path d="M1211 446L1230 440L1238 440L1218 446Z"/>
+      <path d="M1241 438L1260 434H1266L1247 438Z"/>
+      <path d="M1269 432L1293 428H1298L1275 432Z"/>
+      <path d="M1301 427L1322 424H1326L1307 427Z"/>
+      <path d="M1331 423L1352 421H1356L1336 423Z"/>
+    </g>
+  </defs>
+
+  <g transform="scale(.30464 .30403)">
+    <path fill="url(#ceu)" d="M0 0H1707V921H0Z"/>
+    <path fill="url(#cume)" d="M914 235C1019 220 1029 186 1122 239S1248 305 1313 303V450H914Z"/>
+    <path fill="url(#longe)" d="M580 207C688 197 746 129 856 182S1005 253 1075 232Q1095 228 1122 239L1375 360V498H580Z"/>
+    <g fill="none" stroke-width="3">
+      <use xlink:href="#serra1" stroke="url(#fio)"/>
+      <use xlink:href="#serra2" stroke="url(#poente)"/>
+      <use xlink:href="#serra2" stroke="url(#poente)" stroke-width="7" filter="url(#luz)" opacity=".55"/>
+    </g>
+    <circle cx="1335" cy="312" r="125" fill="#ffba2d" filter="url(#aura)"/>
+    <circle cx="1335" cy="312" r="123" fill="url(#ouro)" stroke="url(#aro)" stroke-width="4"/>
+    <path fill="url(#nascente)" d="M1256 340C1419 354 1474 197 1621 237L1707 249V502H1256Z"/>
+    <use xlink:href="#serra3" fill="none" stroke="url(#fio)" stroke-width="10" filter="url(#luz)"/>
+    <use xlink:href="#serra3" fill="none" stroke="url(#fio)" stroke-width="4"/>
+    <path fill="url(#vale)" d="M988 333C1156 337 1143 258 1311 326Q1388 358 1491 347V507H988Z"/>
+    <use xlink:href="#serra4" fill="none" stroke="url(#fio)" stroke-width="9" filter="url(#luz)"/>
+    <use xlink:href="#serra4" fill="none" stroke="url(#fio)" stroke-width="3"/>
+    <path fill="url(#encosta)" d="M1210 398C1355 410 1372 344 1536 330Q1632 323 1707 288V550H1210Z"/>
+    <use xlink:href="#serra5" fill="none" stroke="url(#reflexo)" stroke-width="3"/>
+    <path fill="url(#encosta)" d="M496 313C710 334 752 173 941 287C1040 349 1110 352 1223 388Q1282 409 1433 417L1234 530H496Z"/>
+    <use xlink:href="#serra6" fill="none" stroke="url(#reflexo)" stroke-width="12" filter="url(#luz)" opacity=".42"/>
+    <use xlink:href="#serra6" fill="none" stroke="url(#reflexo)" stroke-width="2.3"/>
+
+    <g id="bosque">
+      <use xlink:href="#pinheiro" transform="translate(1024 362) scale(-.26 .28)"/>
+      <use xlink:href="#pinheiro" transform="translate(984 338) scale(-.37 .39)"/>
+      <use xlink:href="#pinheiro" transform="translate(931 312) scale(-.49 .51)"/>
+      <use xlink:href="#pinheiro" transform="translate(1601 186) scale(.82 .96)"/>
+      <use xlink:href="#pinheiro" transform="translate(1669 94) scale(1 1.21)"/>
+      <use xlink:href="#pinheiro" transform="translate(1462 337) scale(.42 .45)"/>
+      <use xlink:href="#pinheiro" transform="translate(1519 297) scale(.57 .6)"/>
+    </g>
+
+    <path fill="url(#relva)" d="M630 522Q882 363 1175 441L1330 608H630Z"/>
+    <use xlink:href="#prado" stroke="url(#reflexo)" stroke-width="2.5" fill="none"/>
+    <path fill="url(#relva)" d="M1240 473C1447 457 1567 387 1707 361V921H1240Z"/>
+    <use xlink:href="#colina" stroke="url(#reflexo)" stroke-width="10" fill="none" filter="url(#luz)" opacity=".57"/>
+    <use xlink:href="#colina" stroke="url(#reflexo)" stroke-width="3" fill="none"/>
+    <path fill="url(#relva)" d="M1276 471Q1542 483 1707 588V921H1276Z"/>
+    <path fill="url(#campo)" d="M648 642Q954 428 1235 546V921H648Z"/>
+    <use xlink:href="#morro" stroke="url(#reflexo)" stroke-width="2.5" fill="none"/>
+    <path fill="url(#nevoa)" d="M0 0H1707V921H0Z"/>
+    <ellipse fill="url(#brilho)" rx="447" ry="54" transform="translate(859 692) rotate(-21)"/>
+
+    <use xlink:href="#eixo" fill="url(#pista)"/>
+    <ellipse fill="url(#brilho)" rx="207" ry="80" transform="translate(926 704) rotate(-27)"/>
+    <g stroke-linejoin="round">
+      <use xlink:href="#margens" fill="#001109" stroke="#001109" stroke-width="8" transform="translate(2 8)" filter="url(#luz)"/>
+      <use xlink:href="#margens" fill="url(#bisel)" stroke="#5a370d" stroke-width="2" transform="translate(0 4)"/>
+      <use xlink:href="#margens" fill="url(#marfim)" stroke="url(#bisel)" stroke-width="2"/>
+      <path fill="none" stroke="#fff5c9" stroke-width="2.2" d="M430 937C670 656 1221 623 1217 550C1216 518 1071 507 1079 474Q1087 426 1423 416"/>
+      <use xlink:href="#linha" fill="none" stroke="url(#verniz)" stroke-width="9" filter="url(#luz)" opacity=".5"/>
+      <use xlink:href="#linha" fill="none" stroke="url(#verniz)" stroke-width="3.4"/>
+      <use xlink:href="#faixas" fill="#0d1404" stroke="#071b0d" stroke-width="5" transform="translate(2 5)" filter="url(#sombra)"/>
+      <use xlink:href="#faixas" fill="#b15902" stroke="#844001" stroke-width="1.8" transform="translate(0 3)"/>
+      <use xlink:href="#faixas" fill="url(#faixa)" stroke="#ffab0a" stroke-width="1.5"/>
+      <path fill="none" stroke="#fff6bd" stroke-width="2.6" d="M1055 818Q1096 772 1160 730H1199M1214 693L1296 645H1326M1335 620Q1369 597 1376 581H1394M1378 561Q1375 545 1350 532L1365 531M1282 505L1294 503L1342 518M1222 487L1232 485L1271 496"/>
+    </g>
+
+    <path fill="url(#reserva)" d="M0 0H1707V921H0Z"/>
+    <path filter="url(#grao)" opacity=".085" d="M0 0H1707V921H0Z"/>
+  </g>
+</svg>

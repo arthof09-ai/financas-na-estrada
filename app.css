@@ -369,7 +369,8 @@ h2 .link {
 }
 .hero {
   position: relative;
-  background: #073f39 url("assets/estrada.svg") right center/auto 100% no-repeat;
+  background: #073f39 url("assets/estrada-proposta.svg") right center/auto 100%
+    no-repeat;
   color: white;
   border-radius: 22px;
   overflow: hidden;
@@ -1439,4 +1440,95 @@ details.ano summary:hover {
 }
 .carregando i:last-child {
   width: 74%;
+}
+
+.hero time {
+  color: #ffdf97;
+  font-weight: 760;
+}
+.btn.voltar-hoje {
+  align-self: flex-start;
+  margin-top: 14px;
+  color: #073f39;
+  background: #ffcf78;
+}
+.semanas-mes .linha {
+  width: 100%;
+  text-align: left;
+  min-height: 48px;
+  gap: 8px;
+}
+.bloco-semana + .bloco-semana {
+  border-top: 1px solid var(--linha);
+}
+.bloco-semana .valor-pos {
+  margin-left: auto;
+  font-weight: 700;
+}
+.bloco-semana [aria-expanded="true"] {
+  color: var(--verde);
+}
+.bloco-semana .dia-semana {
+  background: #f4f8f6;
+  padding-inline: 10px;
+  font-size: 0.89rem;
+}
+.dia-semana:disabled {
+  opacity: 0.55;
+}
+.passo-guia {
+  margin: 18px 0;
+  line-height: 1.5;
+}
+.passo-guia h4 {
+  margin: 18px 0 6px;
+  font-size: 1.12rem;
+}
+.passo-guia a {
+  color: var(--verde);
+  font-weight: 700;
+}
+.objetivo .entre {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.objetivo .ritmo {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.82rem;
+}
+.objetivo:first-of-type .entre:first-child span {
+  color: var(--verde);
+  font-size: 1.04rem;
+  font-weight: 740;
+}
+.referencias {
+  display: grid;
+  gap: 8px;
+  background: var(--fundo);
+  color: var(--suave);
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  margin: 6px 0;
+}
+.referencias span {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#headTitle h1 {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.navega {
+  min-width: 0;
+}
+@media (max-width: 390px) {
+  .balanco b {
+    text-shadow:
+      0 1px 3px #00281f,
+      0 0 6px #073f39;
+  }
 }

@@ -298,6 +298,10 @@ function normalizar(obj) {
   return semSegredos(s);
 }
 function registarApagado(id) {
+  const ponte = [...S.contas, ...S.cartoes, ...S.investimentos].find(
+    (c) => c.id === id,
+  )?.ponteId;
+  if (ponte && !S.apagados.includes(ponte)) S.apagados.push(ponte);
   if (id && !S.apagados.includes(id)) S.apagados.push(id);
 }
 // Diferenças por campo contra o último estado confirmado. Ausência não é exclusão.

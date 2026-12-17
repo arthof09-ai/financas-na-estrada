@@ -1,20 +1,21 @@
 /* Finanças na Estrada — service worker (offline + instalável + notificações) */
 const PREFIX = "financas-na-estrada:" + self.registration.scope + ":";
-const CACHE = PREFIX + "40.4";
+const CACHE = PREFIX + "40.6";
 const ARQUIVOS = [
   "./index.html",
   "./app.min.js",
   "./app.min.css",
-  "./maskable-512.png",
+  "./maskable-512-f40r6.png",
   "./assets/supabase.min.js",
   "./assets/591.supabase.js",
   "./assets/estrada.svg",
+  "./assets/estrada-proposta.svg",
   "./assets/icons.svg",
   "./assets/dm.woff2",
   "./manifest.webmanifest",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./apple-touch-icon.png",
+  "./icon-192-f40r6.png",
+  "./icon-512-f40r6.png",
+  "./apple-touch-icon-f40r6.png",
   "./badge-96.png",
 ];
 
@@ -53,9 +54,9 @@ self.addEventListener("push", (e) => {
   e.waitUntil(
     self.registration.showNotification(titulo, {
       body: d.texto || "",
-      icon: "icon-192.png",
+      icon: "icon-192-f40r6.png",
       badge: "badge-96.png",
-      data: { url: d.url || "./" },
+      data: { url: d.avisos ? "./?avisos" : d.url || "./", avisos: !!d.avisos },
     }),
   );
 });
@@ -67,7 +68,11 @@ self.addEventListener("notificationclick", (e) => {
       .matchAll({ type: "window", includeUncontrolled: true })
       .then((cs) => {
         for (const c of cs) {
-          if ("focus" in c) return c.focus();
+          if ("focus" in c && c.url.startsWith(self.registration.scope)) {
+            if (e.notification.data?.avisos)
+              c.postMessage({ tipo: "abrir-avisos" });
+            return c.focus();
+          }
         }
         return self.clients.openWindow(destino);
       }),
