@@ -1,0 +1,10 @@
+[
+  { "data": "2025-09-01", "valores": [8.86], "conta": false },
+  { "data": "2025-09-02", "valores": [100], "conta": false },
+  { "data": "2025-09-03", "valores": [100.01], "conta": true },
+  { "data": "2025-09-04", "valores": [60, 40.01], "conta": true },
+  { "data": "2025-09-05", "valores": [91.14, 8.86], "conta": false },
+  { "data": "2025-09-06", "valores": [50], "conta": false },
+  { "data": "2025-09-07", "valores": [101], "conta": true },
+  { "data": "2025-09-08", "valores": [99, 1.005], "conta": true }
+]

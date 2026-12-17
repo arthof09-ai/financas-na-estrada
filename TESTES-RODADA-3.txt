@@ -1,0 +1,54 @@
+$ npm test
+
+> test
+> npm run build && python tests/app.py && python tests/sync.py && python tests/sync.py --min && node tests/banco.mjs && python tests/demo.py
+
+
+> build
+> node build.mjs
+
+OK · SDK minificado servido localmente
+OK · HTTP app.min.js 135898 bytes · SHA256 af4ff72e654f85f989e652e09b8807a45635c2ea60dd2f7df18371d3de74d45f
+PWA instalado
+Fontes, lançamento conjunto, ajuste, banco, Pix e produto OK
+OK · dias acima de R$ 100 · 8,86 / 100 / 100,01 / soma acima / soma exata · meta, calendário, folga e 260 → 243 sintético
+OK · interrupção por saldo, meia-noite, defesa dos recordes e ações dos estados vazios
+OK · ajustes, catálogo, horas, mês híbrido e taxas da semana e do ano
+Planos, calendário, parcelas, PWA offline e isolamento dos perfis OK
+Fusão, conflito e exclusão OK
+Tempos de montagem em ms {'500': 3, '5000': 11, '20000': 16}
+Virada às 04h OK
+OK · sincronização com os fontes
+OK · normalização de três perfis legados e isolamento de registros inválidos
+OK · RPC ausente, erro de permissão e retomada de confirmação
+OK · migração automática de lançamento pendente e lugar, sem compartilhamento
+OK · cópia ilegível preservada e migração sem sessão após identificar a conta
+OK · cópia 40 corrompida, download, isolamento, base danificada e valores pt-BR
+OK · calendário e chaves auxiliares inválidas, pendência de outra aba
+OK · dois aparelhos, mesmo Pix integral, divisão parcial, venda e lançamento independente
+OK · entrada do build 39, leitura e escrita recusadas, corrida, conflito e segunda conta
+OK · sincronização com app.min.js intacto · SHA256 af4ff72e654f85f989e652e09b8807a45635c2ea60dd2f7df18371d3de74d45f
+OK · normalização de três perfis legados e isolamento de registros inválidos
+OK · RPC ausente, erro de permissão e retomada de confirmação
+OK · migração automática de lançamento pendente e lugar, sem compartilhamento
+OK · cópia ilegível preservada e migração sem sessão após identificar a conta
+OK · cópia 40 corrompida, download, isolamento, base danificada e valores pt-BR
+OK · calendário e chaves auxiliares inválidas, pendência de outra aba
+OK · dois aparelhos, mesmo Pix integral, divisão parcial, venda e lançamento independente
+OK · entrada do build 39, leitura e escrita recusadas, corrida, conflito e segunda conta
+OK · remoções dos mapas, chaves antigas e ajuste sem ganho no dia
+OK · RLS, confirmação repetida, data, guardião, fonte e resumo restrito
+OK · 8 jornadas em dono_resumo e dono_resumo_v40 · corte estrito, gastos, ajustes e pendentes
+OK · demonstração isolada sem SDK no HTML, cache ou arquivos
+OK · HTTP app.min.js 135494 bytes · SHA256 e88476fcc7589ece16122743358155cf90f093c6ec1f4a55aa26630fb87d4082
+PWA instalado
+Fontes, lançamento conjunto, ajuste, banco, Pix e produto OK
+OK · dias acima de R$ 100 · 8,86 / 100 / 100,01 / soma acima / soma exata · meta, calendário, folga e 260 → 243 sintético
+OK · interrupção por saldo, meia-noite, defesa dos recordes e ações dos estados vazios
+OK · ajustes, catálogo, horas, mês híbrido e taxas da semana e do ano
+Planos, calendário, parcelas, PWA offline e isolamento dos perfis OK
+Fusão, conflito e exclusão OK
+Tempos de montagem em ms {'500': 3, '5000': 7, '20000': 14}
+Virada às 04h OK
+
+Código de saída do processo: 0

@@ -1,0 +1,13 @@
+{
+  "name": "financas-na-estrada",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "npm run build && python tests/app.py && python tests/sync.py && python tests/sync.py --min && node tests/banco.mjs && python tests/demo.py"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "@resvg/resvg-js": "2.6.2",
+    "esbuild": "0.28.2"
+  }
+}

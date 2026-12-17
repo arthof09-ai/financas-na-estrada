@@ -9,7 +9,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
 function hojeRecife(): Date {
-  return new Date(new Date().toLocaleString("en-US", { timeZone: "America/Recife" }));
+  return new Date(new Date(Date.now() - 4 * 3600000).toLocaleString("en-US", { timeZone: "America/Recife" }));
 }
 function isoData(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
@@ -106,7 +106,8 @@ Deno.serve(async (req) => {
     }
     for (const c of S.compromissos ?? []) {
       if (c.tipo === "receita") continue;
-      const v = proximoVencimento(c.vencDia, hojeISO, c.pagoCiclo ?? null);
+      const v = vencimentoAviso(c, hojeISO);
+      if (!v) continue;
       const t = textoVencimento(`📌 ${c.nome}`, v, c.valor ? " — " + BRL.format(c.valor) : "");
       if (t) avisos.push(t);
     }

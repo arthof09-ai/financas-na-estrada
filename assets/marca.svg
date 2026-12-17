@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="asfalto" x1="0" y1="0" x2="0.6" y2="1">
+      <stop stop-color="#0b8869"/><stop offset="1" stop-color="#043d38"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#asfalto)"/>
+  <!-- Os elementos da marca cabem num círculo central de raio 200. -->
+  <g id="estrada">
+    <path fill="#ffcc72" d="M179 199a77 77 0 0 1 154 0Z"/>
+    <path fill="#f0fff5" d="M231 216h17l-42 166h-92zm33 0h17l117 166h-92z"/>
+    <path fill="#ffcc72" d="M253 226h6l1 17h-8zm-2 34h10l2 32h-14zm-3 55h16l4 62h-24z"/>
+  </g>
+</svg>

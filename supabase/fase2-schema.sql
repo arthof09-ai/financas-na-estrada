@@ -94,7 +94,7 @@ grant select, delete on public.inscricoes_push to service_role;
 -- se o e-mail da sessão for o do dono. Qualquer outro usuário que
 -- chame a função recebe erro — nem os números agregados lhe chegam.
 -- Os agregados seguem as regras da casa: só lançamentos confirmados,
--- sem gastos; "dias trabalhados" = dias com ganho > 0 no mês.
+-- sem gastos. Dia trabalhado exige mais de R$ 100 confirmados antes dos ajustes.
 create or replace function public.dono_resumo(mes_ref text default null)
 returns table (
   user_id           uuid,
@@ -127,13 +127,14 @@ begin
   join auth.users u on u.id = e.user_id
   left join lateral (
     select
-      (select count(distinct l ->> 'data')::integer
+      (select count(*)::integer from (select l ->> 'data'
          from jsonb_array_elements(coalesce(e.estado -> 'lancamentos', '[]'::jsonb)) as l
         where l ->> 'estado' = 'confirmado'
           and l ->> 'fonte' <> 'gasto'
           and l ->> 'fonte' <> 'ajuste'
-          and (l ->> 'valor')::numeric > 0
-          and left(l ->> 'data', 7) = v_mes) as dias,
+          and left(l ->> 'data', 7) = v_mes
+        group by l ->> 'data'
+        having sum(round((l ->> 'valor')::numeric,2)) > 100) jornadas) as dias,
       (select coalesce(sum(case when l ->> 'fonte' = 'ajuste' then -(l ->> 'valor')::numeric else (l ->> 'valor')::numeric end), 0)
          from jsonb_array_elements(coalesce(e.estado -> 'lancamentos', '[]'::jsonb)) as l
         where l ->> 'estado' = 'confirmado'
