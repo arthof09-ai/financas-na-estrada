@@ -64,11 +64,7 @@ function corInstituicao(arquivo, nome) {
 
 function identidadeBanco(item, investimento = false) {
   // Em "Reserva · CDB XP", XP pode ser o emissor, não a corretora.
-  const origem =
-    investimento && !bancoInformado(item)
-      ? { ...item, nome: String(item.nome || "").split(" · ")[0] }
-      : item;
-  const { nome, arquivo } = reconhecerBanco(origem);
+  const { nome, arquivo } = reconhecerBanco(item, investimento);
   const normalizado = nome
     .normalize("NFC")
     .trim()
@@ -90,12 +86,44 @@ function identidadeBanco(item, investimento = false) {
 function seloBanco(item, rotulo) {
   const banco = identidadeBanco(item);
   if (!banco.nome) return "";
+  rotulo = semAgregador(rotulo);
   // Preserva o identificador do extrato, inclusive quando vier só o COMPE.
   const nome =
     rotulo && !String(rotulo).toLowerCase().includes(banco.nome.toLowerCase())
       ? `${banco.nome} · ${rotulo}`
       : rotulo || banco.nome;
   return `<span class="selo-banco marca-cor" style="--cor-banco:${banco.cor}">${banco.icone}<span>${esc(nome)}</span></span>`;
+}
+
+// Movimento do banco: o rótulo gravado pela ponte vale se casar com o
+// catálogo. Senão, a instituição da conta ou cartão ligado ao movimento.
+// O nome do agregador nunca aparece; sem pista, o selo fica de fora.
+function origemTx(tx) {
+  const propria = reconhecerBanco({ banco: tx?.banco });
+  if (propria.arquivo) return { item: { banco: tx.banco }, rotulo: tx.banco };
+  const ids = tx?.account_id
+    ? ["pluggy-contas-" + tx.account_id, "pluggy-cartoes-" + tx.account_id]
+    : [];
+  const conta = [...(S.contas || []), ...(S.cartoes || [])].find((c) =>
+    ids.includes(c.ponteId),
+  );
+  if (conta && reconhecerBanco(conta).nome) return { item: conta };
+  return { item: { banco: tx?.banco }, rotulo: tx?.banco };
+}
+function seloTx(tx) {
+  const { item, rotulo } = origemTx(tx);
+  return seloBanco(item, rotulo);
+}
+function arquivoTx(tx) {
+  return reconhecerBanco(origemTx(tx).item).arquivo;
+}
+// Nome do produto sem o agregador. Sem sobra, a instituição identificada.
+function nomeProduto(c, investimento = false) {
+  return (
+    semAgregador(c?.nome) ||
+    reconhecerBanco(c || {}, investimento).nome ||
+    "Sem nome"
+  );
 }
 
 function previaBanco(campo) {

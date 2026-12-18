@@ -293,9 +293,14 @@ async function iniciar() {
     sessao = {
       user: {
         id: "demo-" + perfilDemo,
-        email: perfilDemo ? "teste@example.org" : DONO_EMAIL,
+        email: [1, 2].includes(perfilDemo) ? "teste@example.org" : DONO_EMAIL,
         user_metadata: {
-          full_name: ["Rafael Silva", "Lucas Santos", "Ana Lima"][perfilDemo],
+          full_name: [
+            "Rafael Silva",
+            "Lucas Santos",
+            "Ana Lima",
+            "Dono · carteira real",
+          ][perfilDemo],
         },
       },
     };

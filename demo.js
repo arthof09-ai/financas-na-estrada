@@ -1,19 +1,24 @@
 "use strict";
 const perfilDemo = DEMO ? Number(localStorage.getItem("perfilDemo") || 0) : 0;
+// Perfil 3 · "Carteira real" (revisão 10): a carteira na forma exata dos
+// dados de produção do dono — campo banco gravado como "MeuPluggy" e os
+// nomes reais —, com saldos fictícios. O restante segue o perfil Completo.
+const PERFIL_CARTEIRA_REAL = 3;
 function criarDemo() {
+  const modelo = perfilDemo === PERFIL_CARTEIRA_REAL ? 0 : perfilDemo;
   const dia = hojeISO(),
     d = +dia.slice(8),
     mes = mesDe(dia);
   const st = S.settings;
-  st.metaMes = [12000, 9600, 7200][perfilDemo];
+  st.metaMes = [12000, 9600, 7200][modelo];
   st.ativas = {
-    f99: perfilDemo !== 2,
+    f99: modelo !== 2,
     pirulito: false,
-    outros: perfilDemo === 0,
+    outros: modelo === 0,
   };
-  st.produtoAtivo = perfilDemo === 0;
+  st.produtoAtivo = modelo === 0;
   st.custoBolo = 4;
-  if (perfilDemo === 1)
+  if (modelo === 1)
     Object.assign(st, {
       modoPlano: "semana",
       folgasSemana: [1],
@@ -40,13 +45,13 @@ function criarDemo() {
       "18:30",
       "Total do dia",
     );
-    if (perfilDemo !== 2)
+    if (modelo !== 2)
       lanc(data, "f99", r2(96 + ((i * 63) % 140)), "20:40", "Total do dia");
     S.dias[data] = { km: 140 + i, horas: 7 + (i % 3) };
   }
   lanc(dia, "uber", 248.5, "16:42", "Total de corridas");
-  if (perfilDemo !== 2) lanc(dia, "f99", 137.8, "13:15", "Total de corridas");
-  if (!perfilDemo) {
+  if (modelo !== 2) lanc(dia, "f99", 137.8, "13:15", "Total de corridas");
+  if (!modelo) {
     lanc(dia, "hforte", 80, "09:30", "Transporte de professores");
     lanc(dia, "bolo", 20, "11:20", "2 unidades", { vendaId: "v1" });
     S.vendasBolo.push({
@@ -78,6 +83,18 @@ function criarDemo() {
     valor: 275,
     vencDia: Math.min(31, d + 2),
   });
+  if (perfilDemo === PERFIL_CARTEIRA_REAL) carteiraReal(dia, d, mes);
+  else carteiraExemplo(dia, d, mes);
+  S.historico.push({ mes: "2025-08", total: 8050.33, dias: 22, km: 3128 });
+  S.recordesBase.push({
+    escopo: "geral",
+    tipo: "diaria_total",
+    valor: 742.48,
+    rotulo: "Agosto de 2025",
+  });
+  persistir();
+}
+function carteiraExemplo(dia, d, mes) {
   S.cartoes.push({
     id: uid(),
     nome: "Cartão principal",
@@ -101,14 +118,82 @@ function criarDemo() {
     valor: 4500,
     atualizadoEm: dia,
   });
-  S.historico.push({ mes: "2025-08", total: 8050.33, dias: 22, km: 3128 });
-  S.recordesBase.push({
-    escopo: "geral",
-    tipo: "diaria_total",
-    valor: 742.48,
-    rotulo: "Agosto de 2025",
+}
+function carteiraReal(dia, d, mes) {
+  // Como a ponte gravou em produção: banco e rótulo com o nome do agregador,
+  // a instituição certa só no nome. Saldos e faturas são fictícios.
+  const daPonte = (id, ponte, extra) => ({
+    id,
+    banco: "MeuPluggy",
+    instituicaoPonte: "MeuPluggy",
+    ponteId: "pluggy-" + ponte,
+    atualizadoEm: dia,
+    ...extra,
   });
-  persistir();
+  S.contas.push(
+    daPonte("carga0031", "contas-demo-caixa", {
+      nome: "Caixa · Poupança final 3605-0",
+      final: "36050",
+      saldo: 1240,
+    }),
+    daPonte("carga0032", "contas-demo-inter", {
+      nome: "Inter · Corrente final 4726-5",
+      final: "47265",
+      saldo: 860.35,
+    }),
+    daPonte("carga0033", "contas-demo-itau", { nome: "Itaú", saldo: 415.9 }),
+    daPonte("manual-digio", "contas-demo-digio", {
+      nome: "Digio Uber Conta",
+      saldo: 212.5,
+    }),
+  );
+  // Os três cartões do dono como estão no estado real (confirmado pelo
+  // coordenador no servidor em 18/12/2026): criados pela ponte, nome, final e
+  // vencimento reais, banco "MeuPluggy" e instituicao vazio. Faturas fictícias.
+  // Fatura já vencida no mês do teste aparece paga: o exemplo não inventa
+  // atraso que o dono não tem.
+  const cartao = (id, ponte, extra) => ({
+    id: id ?? "pluggy-" + ponte,
+    banco: "MeuPluggy",
+    instituicao: "",
+    ponteId: "pluggy-" + ponte,
+    atualizadoEm: dia,
+    ...extra,
+    ...(extra.vencDia < d ? { pagoCiclo: mes } : {}),
+  });
+  S.cartoes.push(
+    cartao("carga0034", "cartoes-demo-caixa", {
+      nome: "Caixa Visa Gold",
+      final: "4380",
+      vencDia: 28,
+      fatura: 612.4,
+    }),
+    cartao(null, "cartoes-demo-inter", {
+      nome: "Inter MASTERCARD",
+      final: "6607",
+      vencDia: 12,
+      fatura: 389.15,
+    }),
+    cartao(null, "cartoes-demo-itau", {
+      nome: "Itaú MASTERCARD",
+      final: "4668",
+      vencDia: 10,
+      fatura: 247.8,
+    }),
+  );
+  // Movimento a confirmar gravado com o agregador: o Extrato usa a conta ligada.
+  bancoPendentes = [
+    {
+      id: "teste-real",
+      data: somaDias(dia, -1),
+      valor: 46.83,
+      banco: "MeuPluggy",
+      account_id: "demo-digio",
+      tipo: "CREDIT",
+      descricao: "Repasse Uber",
+      fonte_sugerida: "uber99",
+    },
+  ];
 }
 function resumoDemo() {
   const mes = mesDe(hojeISO());

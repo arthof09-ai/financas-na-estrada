@@ -164,14 +164,38 @@ const codigosBanco = new Map([
   ["27351731", "realize"],
   ["374", "realize"],
 ]);
-export function bancoInformado(item) {
-  if (
-    item.ponteId &&
-    typeof item.instituicaoPonte === "string" &&
-    item.instituicaoPonte.trim()
-  )
-    return item.instituicaoPonte.trim();
-  if (item.banco === "" && item.semBancoManual) return "";
+// Revisão 10. O agregador (Meu Pluggy, Pluggy) é só a ferramenta de conexão:
+// nunca é instituição, nunca é rótulo e nunca aparece ao usuário.
+export function semAgregador(valor) {
+  const texto = String(valor ?? "");
+  // Sem o agregador, o texto fica exatamente como foi gravado.
+  if (!/pluggy/i.test(texto)) return texto.trim();
+  return texto
+    .split(" · ")
+    .map((parte) =>
+      parte
+        .replace(/(?:\bmeu[\s._-]*)?pluggy\b/gi, " ")
+        .replace(/\s+/g, " ")
+        .trim(),
+    )
+    .filter(Boolean)
+    .join(" · ");
+}
+export function ehAgregador(valor) {
+  return /pluggy/i.test(String(valor ?? "")) && !semAgregador(valor);
+}
+// Campos declarados, na ordem de prioridade, sem o agregador e sem vazios.
+// A instituição confirmada pela ponte só vale para produtos ligados à ponte.
+function camposDeclarados(item) {
+  const campos = [];
+  const juntar = (campo) => {
+    const bruto =
+      typeof campo === "string" ? campo : campo?.name || campo?.nome;
+    const texto = typeof bruto === "string" ? semAgregador(bruto) : "";
+    if (texto) campos.push(texto);
+  };
+  if (item?.ponteId) juntar(item.instituicaoPonte);
+  if (!item || (item.banco === "" && item.semBancoManual)) return campos;
   for (const campo of [
     item.banco,
     item.instituicao,
@@ -179,12 +203,15 @@ export function bancoInformado(item) {
     item.bankName,
     item.institution,
     item.institutionName,
-  ]) {
-    const texto =
-      typeof campo === "string" ? campo : campo?.name || campo?.nome;
-    if (typeof texto === "string" && texto.trim()) return texto.trim();
-  }
-  return "";
+  ])
+    juntar(campo);
+  return campos;
+}
+// Devolve o campo declarado que casa com o catálogo. Um campo que não casa
+// nunca esconde outro que casa. Sem nenhum, o primeiro nome manual.
+export function bancoInformado(item) {
+  const campos = camposDeclarados(item);
+  return campos.find((texto) => marcaDoTexto(texto, true)) ?? campos[0] ?? "";
 }
 function textoBanco(valor) {
   return String(valor || "")
@@ -199,12 +226,13 @@ const nomesBancarios = marcasBancarias.map(([arquivo, ...nomes]) => ({
   nome: nomes[0],
   aliases: nomes.map(textoBanco),
 }));
-export function reconhecerBanco(item) {
-  // A instituição declarada tem prioridade. Uma pista no título nunca altera o vínculo.
-  const informado = bancoInformado(item);
-  const texto = textoBanco(informado || (!item.semBancoManual && item.nome));
+// Uma marca só quando o texto aponta para uma única instituição. Códigos
+// COMPE e ISPB só valem em campos declarados, nunca no título.
+function marcaDoTexto(valor, declarado) {
+  const texto = textoBanco(semAgregador(valor));
+  if (!texto) return null;
   const codigo =
-    informado &&
+    declarado &&
     codigosBanco.get(/^\d{1,3}$/.test(texto) ? texto.padStart(3, "0") : texto);
   const achadas = nomesBancarios.filter(({ arquivo, aliases }) =>
     codigo
@@ -213,11 +241,23 @@ export function reconhecerBanco(item) {
           (" " + texto + " ").includes(" " + alias + " "),
         ),
   );
-  const marca =
-    achadas.length === 1 &&
-    (informado || !/\bcaixa (de|para|do|da)\b/.test(texto))
-      ? achadas[0]
-      : null;
-  const nome = marca?.nome || informado;
-  return { nome, arquivo: marca?.arquivo };
+  return achadas.length === 1 &&
+    (declarado || !/\bcaixa (de|para|do|da)\b/.test(texto))
+    ? achadas[0]
+    : null;
+}
+export function reconhecerBanco(item, investimento = false) {
+  // Ordem: instituição da ponte, campos declarados e, por fim, o título.
+  // Vence o primeiro que casa com o catálogo. Sem marca, o nome manual.
+  // Em "Reserva · CDB XP", XP pode ser o emissor: num investimento só o
+  // trecho antes do primeiro " · " serve de pista.
+  const campos = camposDeclarados(item);
+  let marca = null;
+  for (const texto of campos) if ((marca = marcaDoTexto(texto, true))) break;
+  if (!marca && item && !item.semBancoManual)
+    marca = marcaDoTexto(
+      investimento ? String(item.nome ?? "").split(" · ")[0] : item.nome,
+      false,
+    );
+  return { nome: marca?.nome || campos[0] || "", arquivo: marca?.arquivo };
 }

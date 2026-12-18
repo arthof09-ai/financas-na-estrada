@@ -850,19 +850,19 @@ function avisosVencimento() {
       out.push({
         nivel: "vermelho",
         acao,
-        html: `${seloBanco(c)}A fatura do <b>${esc(c.nome)}${c.final ? " final " + esc(c.final) : ""}</b> venceu dia ${dataCurta(v.due)} (${fmt(c.fatura)}).`,
+        html: `${seloBanco(c)}A fatura do <b>${esc(nomeProduto(c))}${c.final ? " final " + esc(c.final) : ""}</b> venceu dia ${dataCurta(v.due)} (${fmt(c.fatura)}).`,
       });
     else if (v.estado === "hoje")
       out.push({
         nivel: "vermelho",
         acao,
-        html: `${seloBanco(c)}A fatura do <b>${esc(c.nome)}${c.final ? " final " + esc(c.final) : ""}</b> vence <b>HOJE</b> (${fmt(c.fatura)}).`,
+        html: `${seloBanco(c)}A fatura do <b>${esc(nomeProduto(c))}${c.final ? " final " + esc(c.final) : ""}</b> vence <b>HOJE</b> (${fmt(c.fatura)}).`,
       });
     else if (v.estado === "perto")
       out.push({
         nivel: "amarelo",
         acao,
-        html: `${seloBanco(c)}A fatura do <b>${esc(c.nome)}${c.final ? " final " + esc(c.final) : ""}</b> vence em <b>${v.dias} dia${v.dias === 1 ? "" : "s"}</b> (${fmt(c.fatura)}).`,
+        html: `${seloBanco(c)}A fatura do <b>${esc(nomeProduto(c))}${c.final ? " final " + esc(c.final) : ""}</b> vence em <b>${v.dias} dia${v.dias === 1 ? "" : "s"}</b> (${fmt(c.fatura)}).`,
       });
   }
   for (const c of S.compromissos) {
@@ -1020,7 +1020,7 @@ function renderLancamentos() {
         (tx) => `
       <div class="linha" style="align-items:flex-start">
         <span><b>${tx.tipo === "DEBIT" ? "−" : "+"} ${fmt(Math.abs(Number(tx.valor) || 0))}</b><br>
-        <span class="pequeno">${seloBanco(tx, tx.banco)} ${dataCurta(tx.data)}<br>${esc(tx.descricao || "")}</span></span>
+        <span class="pequeno">${seloTx(tx)} ${dataCurta(tx.data)}<br>${esc(tx.descricao || "")}</span></span>
         <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center">
           <input type="date" aria-label="Data da corrida" data-dia-tx="${esc(tx.id)}" value="${esc(tx.data)}"><select aria-label="Fonte sugerida" data-fonte-tx="${esc(tx.id)}">${fontesBanco(
             tx,
@@ -1380,15 +1380,21 @@ function textoVencimento(v) {
     return `Vence em ${v.dias} dias (${dataCurta(v.due)})${parc}`;
   return `Vence ${dataCurta(v.due)} (faltam ${v.dias} dias)${parc}`;
 }
+// Instituição mostrada no formulário. Num produto da ponte cujo campo
+// gravado não identifica o banco (por exemplo, só o agregador), vale a
+// instituição reconhecida no próprio cadastro. Nunca o agregador.
+function bancoExibido(c) {
+  return bancoInformado(c) || (c.ponteId ? reconhecerBanco(c).nome : "");
+}
 function campoBanco(c) {
-  const banco = bancoInformado(c);
+  const banco = bancoExibido(c);
   return `<div class="campo"><label for="fBanco">Instituição${c.ponteId && banco ? " · banco conectado" : ""}</label>
     <input id="fBanco" type="text" maxlength="80" list="bancos" value="${esc(banco)}" placeholder="Digite ou escolha o banco" ${c.ponteId && banco ? "readonly" : ""}>
     <datalist id="bancos">${marcasBancarias.map(([, nome]) => `<option value="${esc(nome)}"></option>`).join("")}</datalist></div>`;
 }
 function edicaoBanco(c) {
   const banco = $("#fBanco").value.trim();
-  return (c.ponteId && bancoInformado(c)) || banco === bancoInformado(c)
+  return (c.ponteId && bancoExibido(c)) || banco === bancoExibido(c)
     ? {}
     : { banco, semBancoManual: !banco };
 }
@@ -1399,14 +1405,15 @@ function dataDoValor(c, nome, antes, depois) {
     antes === depois &&
     (c.ponteId ||
       nome !== c.nome ||
-      $("#fBanco").value.trim() !== bancoInformado(c))
+      $("#fBanco").value.trim() !== bancoExibido(c))
   )
     return {};
   return { atualizadoEm: hojeISO() };
 }
 function cabecalhoBanco(c, produto) {
   const { nome, icone, cor } = identidadeBanco(c, produto === "Produto");
-  const detalhe = c.nome !== nome ? esc(c.nome) : "";
+  const visivel = semAgregador(c.nome);
+  const detalhe = visivel !== nome ? esc(visivel) : "";
   const descricao =
     detalhe && produto !== "Produto"
       ? detalhe
@@ -1571,7 +1578,7 @@ function botoesForm(idPrefixo, existe) {
 function formConta(id) {
   const c = id ? S.contas.find((x) => x.id === id) : { nome: "", saldo: 0 };
   abrirModal(`<h3>${id ? "Editar conta" : "Nova conta"}</h3>
-    <div class="campo"><label>Nome (ex.: Caixa · Poupança final 3605-0)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome)}"></div>
+    <div class="campo"><label>Nome (ex.: Caixa · Poupança final 3605-0)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome ? nomeProduto(c) : "")}"></div>
     ${campoBanco(c)}
     <div class="campo"><label>Saldo (R$)</label><input id="fSaldo" type="number" inputmode="decimal" step="0.01" value="${c.saldo ?? ""}"></div>
     ${botoesForm("f", !!id)}`);
@@ -1608,7 +1615,7 @@ function formConta(id) {
     $("#fApagar").onclick = () =>
       confirmar(
         "Apagar conta?",
-        `A conta "${c.nome}" será apagada (o dinheiro lançado no dia a dia não muda).`,
+        `A conta "${nomeProduto(c)}" será apagada (o dinheiro lançado no dia a dia não muda).`,
         "Apagar",
         () => {
           registarApagado(id);
@@ -1623,7 +1630,7 @@ function formCartao(id) {
     ? S.cartoes.find((x) => x.id === id)
     : { nome: "", final: "", vencDia: 10, fatura: 0 };
   abrirModal(`<h3>${id ? "Editar cartão" : "Novo cartão"}</h3>
-    <div class="campo"><label>Nome (ex.: Caixa Visa Gold)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome)}"></div>
+    <div class="campo"><label>Nome (ex.: Caixa Visa Gold)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome ? nomeProduto(c) : "")}"></div>
     ${campoBanco(c)}
     <div class="campo"><label>Final do cartão (4 números)</label><input id="fFinal" type="text" inputmode="numeric" maxlength="4" value="${esc(c.final)}"></div>
     <div class="campo"><label>Dia do vencimento da fatura</label><input id="fVenc" type="number" min="1" max="31" value="${c.vencDia}"></div>
@@ -1655,7 +1662,7 @@ function formCartao(id) {
     $("#fApagar").onclick = () =>
       confirmar(
         "Apagar cartão?",
-        `O cartão "${c.nome}" será apagado.`,
+        `O cartão "${nomeProduto(c)}" será apagado.`,
         "Apagar",
         () => {
           registarApagado(id);
@@ -1670,7 +1677,7 @@ function formInv(id) {
     ? S.investimentos.find((x) => x.id === id)
     : { nome: "", valor: 0 };
   abrirModal(`<h3>${id ? "Editar investimento" : "Novo investimento"}</h3>
-    <div class="campo"><label>Nome (ex.: CDB Inter)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome)}"></div>
+    <div class="campo"><label>Nome (ex.: CDB Inter)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome ? nomeProduto(c, true) : "")}"></div>
     ${campoBanco(c)}
     <div class="campo"><label>Valor (R$)</label><input id="fValor" type="number" inputmode="decimal" step="0.01" value="${c.valor ?? ""}"></div>
     ${botoesForm("f", !!id)}`);
@@ -1708,7 +1715,7 @@ function formInv(id) {
     $("#fApagar").onclick = () =>
       confirmar(
         "Apagar investimento?",
-        `"${c.nome}" será apagado.`,
+        `"${nomeProduto(c, true)}" será apagado.`,
         "Apagar",
         () => {
           registarApagado(id);
@@ -2349,7 +2356,7 @@ function guiaPerfil(tipo, passo = 0) {
   const etapas = banco
     ? [
         [
-          "Abra o Meu Pluggy",
+          "Abra o serviço de conexão",
           "Entre na sua conta pelo endereço oficial. Escolha a opção de conectar uma instituição. No modo de teste, use este guia só para conhecer o processo.",
         ],
         [
@@ -2366,7 +2373,7 @@ function guiaPerfil(tipo, passo = 0) {
         ],
         [
           "Confira no aplicativo",
-          "A ponte consulta os dados a cada 4 horas. Veja os saldos em Contas e revise cada movimento no Extrato antes de confirmar. Se faltar uma conta, confira a autorização no banco ou no Meu Pluggy. Você pode revogar o acesso no banco.",
+          "A ponte consulta os dados a cada 4 horas. Veja os saldos em Contas e revise cada movimento no Extrato antes de confirmar. Se faltar uma conta, confira a autorização no banco ou no serviço de conexão. Você pode revogar o acesso no banco.",
         ],
       ]
     : [
@@ -2392,7 +2399,7 @@ function guiaPerfil(tipo, passo = 0) {
    <div class="passo-guia"><span class="pequeno">Passo ${passo + 1} de ${etapas.length}</span>
    <div class="barra"><i style="width:${(100 * (passo + 1)) / etapas.length}%"></i></div>
    <h4>${titulo}</h4><p>${detalhe}</p>
-   ${banco && !passo && !DEMO ? '<a href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Abrir Meu Pluggy</a>' : ""}
+   ${banco && !passo && !DEMO ? '<a href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Abrir o serviço de conexão</a>' : ""}
    </div><div class="modal-botoes">
     ${passo ? `<button class="btn sec" id="guiaVoltar">${ic("chevron-left", 16)} Anterior</button>` : ""}
     <button class="btn" id="guiaSeguir">${passo + 1 === etapas.length ? "Concluir" : "Próximo " + ic("chevron-right", 16)}</button></div>`);
@@ -2412,10 +2419,10 @@ function renderPerfil() {
     <button class="btn" id="pSalvarCfg">Salvar configurações</button></details>
   <div class="grupo">
     <h2>${ic("landmark")} Conectar banco</h2>
-    <p class="pequeno">A ligação pela Pluggy permite consultar os dados que você autorizar. Esta ponte não movimenta dinheiro. Nunca informe a senha do banco aqui nem compartilhe códigos de segurança.</p>
+    <p class="pequeno">A ligação com o banco permite consultar os dados que você autorizar. Esta ponte não movimenta dinheiro. Nunca informe a senha do banco aqui nem compartilhe códigos de segurança.</p>
     <button class="btn" id="verTutorial">Ver tutorial ${ic("chevron-right", 17)}</button>
     <details ${DEMO ? "hidden" : ""}><summary>Conexões bancárias · chaves locais</summary>
-    <p class="pequeno">Chaves da sua conta <b>Meu Pluggy</b>. Ficam guardadas <b>só neste aparelho</b>. A ponte automática usa as credenciais configuradas no servidor. Estes campos são apenas para consulta local.</p>
+    <p class="pequeno">Chaves da sua conta no <b>serviço de conexão</b>. Ficam guardadas <b>só neste aparelho</b>. A ponte automática usa as credenciais configuradas no servidor. Estes campos são apenas para consulta local.</p>
     <div class="campo"><label>Client ID</label><input id="pPluggyId" type="text" value="${esc(chavesLocais().pluggyId)}" placeholder="00000000-0000-0000-0000-000000000000"></div>
     <div class="campo"><label>Client Secret</label><input id="pPluggySecret" type="password" value="${esc(chavesLocais().pluggySecret)}" placeholder="••••••••"></div>
     <button class="btn" id="pSalvarPluggy">Salvar chaves</button></details></div>
@@ -2576,7 +2583,7 @@ function folhaValor(fonte) {
             .map((x) => `<option value="${x}">${esc(FONTES[x].nome)}</option>`)
             .join(
               "",
-            )}</select><div class="pequeno">Escolhendo a fonte, a baixa aparece também no "De onde veio" e nos recordes dela.</div></div>`
+            )}</select><div class="pequeno">Escolhendo a fonte, a baixa aparece também na "Diária" e nos recordes dela.</div></div>`
         : ""
     }
     <div class="campo"><label>Dia</label><input id="vData" type="date" value="${diaDaFolha()}"></div>
@@ -2818,7 +2825,7 @@ let sb = null,
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
 const BUILD_APP = 40,
-  REVISAO_APP = 9;
+  REVISAO_APP = 10.4;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), {
@@ -2891,7 +2898,7 @@ async function carregarBancoPendentes() {
     await retomarBanco39();
     const { data, error } = await sb
       .from("transacoes_banco")
-      .select("id,banco,data,valor,descricao,tipo,fonte_sugerida")
+      .select("id,banco,account_id,data,valor,descricao,tipo,fonte_sugerida")
       .eq("estado", "pendente")
       .order("data", { ascending: false })
       .order("criado_em", { ascending: false })
@@ -2918,7 +2925,7 @@ const TESTE_AUTO_INICIO = "2099-01-01";
 async function autoConfirmarUberTeste() {
   const alvo = bancoPendentes.filter(
     (tx) =>
-      tx.banco === "Digio" &&
+      arquivoTx(tx) === "digio" &&
       tx.tipo === "CREDIT" &&
       tx.data >= TESTE_AUTO_INICIO,
   );

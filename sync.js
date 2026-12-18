@@ -1001,7 +1001,7 @@ function fontesBanco() {
 }
 function fontePadraoTx(tx) {
   let f = tx.fonte_sugerida;
-  if (f === "uber99" && tx.banco === "Digio") return "uber";
+  if (f === "uber99" && arquivoTx(tx) === "digio") return "uber";
   if (catalogo().includes(f) || f === "gasto") return f;
   return tx.tipo === "DEBIT" ? "gasto" : "outros";
 }

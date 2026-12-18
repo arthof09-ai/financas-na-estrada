@@ -1,4 +1,4 @@
-import { bancoInformado, reconhecerBanco } from "../_shared/bancos.js";
+import { bancoInformado, reconhecerBanco, semAgregador } from "../_shared/bancos.js";
 // Referência dos campos: Pluggy Account, CreditCardBills e Investment.
 // O vínculo inicial confirmado vale exclusivamente para o titular da carga.
 export const DONO = "b4f52139-f517-45dc-94e3-178194f5e2c1";
@@ -38,9 +38,9 @@ const brl = (moeda: string) => !moeda || moeda === "BRL";
 // Mesma prioridade dos campos do formulário de Contas, inclusive ao remover
 // manualmente a instituição de um cadastro antigo.
 const bancoRemovido = (item: Linha) => item.banco === "" && item.semBancoManual;
-const mesmoBanco = (c: Linha, banco: string) => {
-  if (bancoRemovido(c)) return false;
-  const marca = reconhecerBanco(c);
+const mesmoBanco = (c: Linha, banco: string, investimento = false) => {
+  if (!banco || bancoRemovido(c)) return false;
+  const marca = reconhecerBanco(c, investimento);
   if (marca.arquivo) return marca.arquivo === banco;
   if (marca.nome) return normal(marca.nome) === banco;
   return (" " + normal(c.nome) + " ").includes(" " + banco + " ");
@@ -79,40 +79,132 @@ export function dadosCartao(c: Linha, hoje: string) {
   return campos;
 }
 
+// Revisão 10. O conector pode ser um agregador (Meu Pluggy) que reúne
+// contas de vários bancos num só item. O nome dele nunca é instituição.
+export type Origem = {
+  nome: string;
+  arquivo?: string;
+  chave: string;
+  rotulo?: string; // valor gravado em instituicaoPonte
+};
+const doCatalogo = (texto: unknown): Origem | null => {
+  if (typeof texto !== "string" || !texto.trim()) return null;
+  const m = reconhecerBanco({ banco: texto });
+  return m.arquivo
+    ? { nome: m.nome, arquivo: m.arquivo, chave: m.arquivo, rotulo: texto.trim() }
+    : null;
+};
+// Só o nome de conector que casa com o catálogo identifica a instituição.
+export const conectorValido = (nome: unknown) =>
+  doCatalogo(nome) ? String(nome).trim() : undefined;
+export const chaveProduto = (p: Linha, investimento: boolean) =>
+  investimento
+    ? "pluggy-investimentos-" + p.id
+    : "pluggy-" + (p.type === "BANK" ? "contas-" : "cartoes-") + p.id;
+// Dados do próprio produto na Pluggy. Num investimento, o nome e o emissor
+// não identificam a custódia: só a instituição informada no produto.
+function daPluggy(p: Linha, investimento: boolean): Origem | null {
+  const inst = p.institution;
+  for (const campo of [
+    typeof inst === "string" ? inst : inst?.name,
+    inst?.number,
+    p.institutionName,
+  ]) {
+    const o = doCatalogo(campo);
+    if (o) return { ...o, rotulo: o.nome };
+  }
+  if (investimento) return null;
+  for (const titulo of [p.marketingName, p.name]) {
+    const m = reconhecerBanco({ nome: titulo });
+    if (m.arquivo)
+      return { nome: m.nome, arquivo: m.arquivo, chave: m.arquivo, rotulo: m.nome };
+  }
+  return null;
+}
+// Cadastro já ligado ao produto: vale o rótulo antigo da ponte só se casar
+// com o catálogo; senão, a instituição reconhecida no próprio cadastro.
+function doCadastro(r: Linha | undefined, investimento: boolean): Origem | null {
+  if (!r) return null;
+  const antigo = doCatalogo(r.instituicaoPonte);
+  if (antigo) return antigo;
+  const m = reconhecerBanco(r, investimento);
+  return m.arquivo
+    ? { nome: m.nome, arquivo: m.arquivo, chave: m.arquivo, rotulo: m.nome }
+    : null;
+}
+// Instituição de cada produto do lote, na ordem: conector do catálogo,
+// dados do produto, cadastro ligado e, por fim, o banco conhecido do item.
+// O banco do item só completa um lote sem outra instituição identificada.
+export function origensDoLote(estado: Linha, lote: Carteira) {
+  const ligados = new Map<string, Linha>();
+  for (const grupo of ["contas", "cartoes", "investimentos"])
+    for (const x of estado?.[grupo] ?? [])
+      if (x?.ponteId) ligados.set(x.ponteId, x);
+  const conector = doCatalogo(lote.instituicaoPonte);
+  const origens = new Map<string, Origem | null>();
+  const produtos: [Linha, boolean][] = [
+    ...lote.contas.map((c): [Linha, boolean] => [c, false]),
+    ...lote.investimentos.map((i): [Linha, boolean] => [i, true]),
+  ];
+  for (const [p, inv] of produtos) {
+    const chave = chaveProduto(p, inv);
+    origens.set(
+      chave,
+      conector ?? daPluggy(p, inv) ?? doCadastro(ligados.get(chave), inv),
+    );
+  }
+  const informado = semAgregador(lote.banco);
+  const m = informado ? reconhecerBanco({ banco: informado }) : null;
+  const doItem: Origem | null = m?.nome
+    ? { nome: m.nome, arquivo: m.arquivo, chave: m.arquivo || normal(m.nome) }
+    : null;
+  const achadas = new Set(
+    [...origens.values()].filter(Boolean).map((o) => o!.chave),
+  );
+  if (doItem && (!achadas.size || (achadas.size === 1 && achadas.has(doItem.chave))))
+    for (const [k, o] of origens) if (!o) origens.set(k, doItem);
+  return origens;
+}
+
 export function aplicarCarteira(
   estado: Linha,
   lote: Carteira,
   hoje: string,
   erros: string[],
 ) {
-  // A mesma identidade que aparece no app deve decidir o vínculo. Se o
-  // conector estiver indisponível, recuperar a origem de produtos deste lote.
-  const chaves = new Set([
-    ...lote.contas.map(
-      (c) => "pluggy-" + (c.type === "BANK" ? "contas-" : "cartoes-") + c.id,
-    ),
-    ...lote.investimentos.map((i) => "pluggy-investimentos-" + i.id),
-  ]);
-  const anteriores = new Set<string>();
-  if (!lote.instituicaoPonte) {
-    for (const grupo of ["contas", "cartoes", "investimentos"])
-      for (const x of estado[grupo] ?? [])
-        if (chaves.has(x.ponteId) && x.instituicaoPonte)
-          anteriores.add(x.instituicaoPonte);
-  }
-  if (anteriores.size > 1) {
-    erros.push(lote.banco + " · instituições divergentes no lote");
-    return;
-  }
-  const conector = lote.instituicaoPonte || [...anteriores][0];
-  const origemBanco = reconhecerBanco({ banco: conector || lote.banco });
-  const banco = origemBanco.arquivo || normal(origemBanco.nome);
-  const nomeBanco = origemBanco.nome;
-  if (!banco) {
-    erros.push("Instituição não identificada");
-    return;
-  }
-  const aviso = (msg: string) => erros.push(lote.banco + " · " + msg);
+  // Separa o lote por instituição: um mesmo item pode trazer vários bancos.
+  const origens = origensDoLote(estado, lote);
+  const grupos = new Map<
+    string,
+    { origem: Origem | null; contas: Linha[]; investimentos: Linha[] }
+  >();
+  const grupo = (o: Origem | null) => {
+    const k = o?.chave ?? "";
+    if (!grupos.has(k)) grupos.set(k, { origem: o, contas: [], investimentos: [] });
+    return grupos.get(k)!;
+  };
+  for (const c of lote.contas) grupo(origens.get(chaveProduto(c, false)) ?? null).contas.push(c);
+  for (const i of lote.investimentos)
+    grupo(origens.get(chaveProduto(i, true)) ?? null).investimentos.push(i);
+  for (const { origem, contas, investimentos } of grupos.values())
+    aplicarGrupo(estado, { ...lote, contas, investimentos }, origem, origens, hoje, erros);
+}
+
+function aplicarGrupo(
+  estado: Linha,
+  lote: Carteira,
+  origem: Origem | null,
+  origens: Map<string, Origem | null>,
+  hoje: string,
+  erros: string[],
+) {
+  // Sem instituição identificada, só os produtos já ligados recebem os
+  // valores; banco e rótulo do cadastro ficam como estão.
+  const banco = origem?.chave ?? "";
+  const nomeBanco = origem?.nome ?? "";
+  let semOrigem = false;
+  const aviso = (msg: string) =>
+    erros.push((semAgregador(lote.banco) || "Ponte") + " · " + msg);
   const apagados = new Set(estado.apagados ?? []);
   const vinculo =
     lote.user_id === DONO && Object.hasOwn(mapa, banco) ? mapa[banco] : null;
@@ -138,6 +230,10 @@ export function aplicarCarteira(
     const lista: Linha[] = (estado[grupo] ??= []);
     if (!Array.isArray(lista)) throw Error("Lista inválida: " + grupo);
     const ligados = lista.filter((x) => x.ponteId === chave || x.id === chave);
+    if (!banco && !ligados.length) {
+      semOrigem = true;
+      return;
+    }
     const opcoes = ligados.length
       ? ligados
       : fixo
@@ -184,12 +280,24 @@ export function aplicarCarteira(
     )
       campos.minimo = null;
     if (!opcoes.length) lista.push(registro);
-    Object.assign(registro, campos, {
-      ponteId: chave,
-      banco: nomeBanco,
-      ...(conector ? { instituicaoPonte: conector } : {}),
-      atualizadoEm: hoje,
-    });
+    Object.assign(registro, campos, { ponteId: chave, atualizadoEm: hoje });
+    if (!banco) return; // valores atualizados; identificação intocada
+    registro.banco = nomeBanco;
+    const rotulo = origens.get(chave)?.rotulo;
+    if (rotulo) registro.instituicaoPonte = rotulo;
+    else if (
+      registro.instituicaoPonte !== undefined &&
+      !conectorValido(registro.instituicaoPonte)
+    )
+      delete registro.instituicaoPonte; // nunca manter o agregador como rótulo
+    if (/pluggy/i.test(String(registro.nome ?? ""))) {
+      const limpo = semAgregador(registro.nome);
+      registro.nome = !limpo
+        ? nome
+        : normal(limpo).includes(normal(nomeBanco))
+          ? limpo
+          : nomeBanco + " · " + limpo;
+    }
   }
   for (const c of lote.contas) {
     if (!c.id || !brl(c.currencyCode)) continue;
@@ -281,9 +389,9 @@ export function aplicarCarteira(
       : lista.filter((x: Linha) => {
           if (x.ponteId || String(x.id).startsWith("pluggy-investimentos-"))
             return false;
-          if (bancoRemovido(x)) return false;
+          if (!banco || bancoRemovido(x)) return false;
           const instituicao = bancoInformado(x);
-          if (instituicao && !mesmoBanco(x, banco)) return false;
+          if (instituicao && !mesmoBanco(x, banco, true)) return false;
           // O emissor citado no produto não identifica o banco de custódia.
           const [prefixo, ...titulo] = String(x.nome).split(" · ");
           return (
@@ -307,4 +415,5 @@ export function aplicarCarteira(
       candidatos,
     );
   }
+  if (semOrigem) aviso("instituição não identificada para produto novo");
 }

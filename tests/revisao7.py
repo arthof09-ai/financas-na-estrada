@@ -40,8 +40,8 @@ with sync_playwright() as pw:
         p.locator(seletor).first.tap()
         p.wait_for_function('!navegando && !agendado')
     print("Revisão 7 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===9 && fontesVisiveis().length===5")
-    assert "De onde veio" in p.inner_text(".fontes h2")
+    assert ev("REVISAO_APP===10.4 && fontesVisiveis().length===5")
+    assert "Diária" in p.inner_text(".fontes h2") and "De onde veio" not in p.inner_text(".fontes h2")
     def conferir(n):
         assert ev("""n=>{
           const linhas=[...document.querySelectorAll('.lista-fontes .renda')];

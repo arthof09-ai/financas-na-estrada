@@ -1,5 +1,14 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { aplicarCarteira, DONO, type Item, type Carteira } from "./carteira.ts";
+import {
+  aplicarCarteira,
+  chaveProduto,
+  conectorValido,
+  DONO,
+  origensDoLote,
+  type Item,
+  type Carteira,
+} from "./carteira.ts";
+import { reconhecerBanco, semAgregador } from "../_shared/bancos.js";
 
 // REGRA DO DONO (30/11/2026): a diária vira às 04:00, não à meia-noite — quem trabalha
 // na pernoite (até às 2h/3h) ainda está na diária do dia anterior; o dia seguinte só
@@ -17,7 +26,7 @@ function fonteSugerida(banco: string, tipo: string, descricao: string): string {
   const d = (descricao || "").toUpperCase();
   if (tipo !== "CREDIT") return "gasto";
   if (/\bH[.\s-]*FORTE\b/.test(d)) return "hforte";
-  if (banco === "Digio") return "uber"; // Uber Conta: o que entra é repasse da Uber
+  if (reconhecerBanco({ banco }).arquivo === "digio") return "uber"; // Uber Conta: o que entra é repasse da Uber
   if (d.includes("UBER")) return "uber";
   if (d.includes("99PAY") || d.includes("99 ")) return "f99";
   if (d.includes("PIX")) return "pix";
@@ -37,6 +46,26 @@ async function listar(get: Get, produto: string, chave: string, id: string) {
     if (!r.totalPages || page >= r.totalPages) return linhas;
   }
   throw Error("paginação incompleta em " + produto);
+}
+// Conta sem instituição identificada: reaproveitar o rótulo já gravado nos
+// movimentos dela somente se casar com o catálogo (preserva a instituição
+// mesmo depois de o cadastro da conta ser excluído no aplicativo).
+async function rotuloAnterior(sb: Banco, usuario: string, conta: string) {
+  try {
+    const { data, error } = await sb
+      .from("transacoes_banco")
+      .select("banco")
+      .eq("user_id", usuario)
+      .eq("account_id", conta)
+      .order("criado_em", { ascending: false })
+      .limit(20);
+    if (error) return "";
+    for (const l of data ?? [])
+      if (reconhecerBanco({ banco: l.banco }).arquivo) return String(l.banco);
+  } catch {
+    // Sem histórico legível, o movimento entra sem instituição.
+  }
+  return "";
 }
 export type Aviso = {
   id: string;
@@ -102,30 +131,31 @@ export async function puxar(
   const hoje = new Date(agora - 3 * 3600000).toISOString().slice(0, 10);
   let novas = 0,
     corrigidas = 0,
+    rotulos = 0,
     enviados = 0;
   const porBanco: Record<string, number> = {};
   const erros: string[] = [];
   for (const item of itens) {
     const lote: Carteira = { ...item, contas: [], investimentos: [] };
-    // O conector identifica a instituição. O nome do produto pode conter
-    // outra marca (por exemplo, o emissor de um título). Só usar metadados
-    // do próprio item e não interromper saldos e movimentos se faltarem.
+    // O conector só identifica a instituição quando casa com o catálogo.
+    // Um agregador (Meu Pluggy) reúne vários bancos e nunca é instituição.
+    // O nome do produto pode conter outra marca (por exemplo, o emissor de
+    // um título). Não interromper saldos e movimentos se faltarem metadados.
     try {
       const vinculo = await get("/items/" + encodeURIComponent(item.item_id));
       const nome = vinculo?.connector?.name;
-      if (
-        vinculo?.id === item.item_id &&
-        typeof nome === "string" &&
-        nome.trim()
-      )
-        lote.instituicaoPonte = nome.trim();
+      if (vinculo?.id === item.item_id && conectorValido(nome))
+        lote.instituicaoPonte = conectorValido(nome);
     } catch {
-      // Manter o último conector verificado ou usar o banco cadastrado.
+      // Sem conector: a instituição vem do produto, do cadastro ligado ou do
+      // banco do item, sempre validada (carteira.ts, origensDoLote).
     }
     const avisos: Aviso[] = [];
     const erro = (e: unknown) =>
       erros.push(
-        item.banco + " · " + (e instanceof Error ? e.message : "erro na ponte"),
+        (semAgregador(item.banco) || "Ponte") +
+          " · " +
+          (e instanceof Error ? e.message : "erro na ponte"),
       );
     const pertence = (x: any) =>
       x.id && (!x.itemId || x.itemId === item.item_id);
@@ -143,8 +173,31 @@ export async function puxar(
     } catch (e) {
       erro(e);
     }
+    // Instituição de cada conta para rotular os movimentos. Leitura sem
+    // gravação; a carteira é recalculada sobre a revisão mais recente.
+    let atual: Record<string, any> = {};
+    try {
+      const { data } = await sb
+        .from("estados")
+        .select("estado")
+        .eq("user_id", item.user_id)
+        .maybeSingle();
+      if (data?.estado && typeof data.estado === "object") atual = data.estado;
+    } catch {
+      // Sem a carteira, os dados do produto e do item ainda identificam.
+    }
+    const origens = origensDoLote(atual, lote);
+    const doItem = reconhecerBanco({ banco: semAgregador(item.banco) });
     for (const conta of lote.contas) {
       if (!["BANK", "CREDIT"].includes(conta.type)) continue;
+      const origem = origens.get(chaveProduto(conta, false));
+      // Mesmo banco do item: manter o rótulo cadastrado (por exemplo, o COMPE).
+      let rotulo = origem
+        ? (origem.arquivo || origem.nome) === (doItem.arquivo || doItem.nome)
+          ? semAgregador(item.banco)
+          : origem.nome
+        : "";
+      if (!rotulo) rotulo = await rotuloAnterior(sb, item.user_id, conta.id);
       if (conta.type === "CREDIT") {
         try {
           conta.faturas = await listar(get, "bills", "accountId", conta.id);
@@ -171,13 +224,13 @@ export async function puxar(
               user_id: item.user_id,
               item_id: item.item_id,
               account_id: conta.id,
-              banco: item.banco,
+              banco: rotulo,
               data: dataDiaria(t.date),
               valor: t.amount,
               descricao: t.description ?? "",
               tipo: t.type ?? "",
               fonte_sugerida: fonteSugerida(
-                item.banco,
+                rotulo,
                 t.type ?? "",
                 t.description ?? "",
               ),
@@ -212,7 +265,8 @@ export async function puxar(
             if (ins.error) throw Error("falha ao guardar movimentos");
             const ids = new Set((ins.data ?? []).map((x: any) => x.id));
             novas += ids.size;
-            porBanco[item.banco] = (porBanco[item.banco] ?? 0) + ids.size;
+            const chaveBanco = rotulo || semAgregador(item.banco) || "Sem instituição";
+            porBanco[chaveBanco] = (porBanco[chaveBanco] ?? 0) + ids.size;
             for (const l of linhas)
               if (daEmpresa(l))
                 avisos.push({ id: l.id, data: l.data, valor: l.valor });
@@ -223,22 +277,35 @@ export async function puxar(
               );
               const atuais = await sb
                 .from("transacoes_banco")
-                .select("id,data")
+                .select("id,data,banco")
                 .eq("user_id", item.user_id)
                 .eq("estado", "pendente")
                 .in("id", [...datas.keys()]);
               if (atuais.error) throw Error("falha ao conferir datas");
               for (const a of atuais.data ?? []) {
-                const certa = datas.get(a.id);
-                if (certa && certa !== a.data) {
-                  const res = await sb
-                    .from("transacoes_banco")
-                    .update({ data: certa })
-                    .eq("user_id", item.user_id)
-                    .eq("id", a.id)
-                    .eq("estado", "pendente");
-                  if (!res.error) corrigidas++;
-                  else erro(Error("falha na correção de data"));
+                const certa = datas.get(a.id) as string | undefined;
+                const mudar: Record<string, string> = {};
+                if (certa && certa !== a.data) mudar.data = certa;
+                // Rótulo antigo fora do catálogo (por exemplo, o agregador)
+                // dá lugar à instituição identificada desta conta.
+                if (
+                  rotulo &&
+                  a.banco !== rotulo &&
+                  !reconhecerBanco({ banco: a.banco }).arquivo &&
+                  reconhecerBanco({ banco: rotulo }).nome
+                )
+                  mudar.banco = rotulo;
+                if (!Object.keys(mudar).length) continue;
+                const res = await sb
+                  .from("transacoes_banco")
+                  .update(mudar)
+                  .eq("user_id", item.user_id)
+                  .eq("id", a.id)
+                  .eq("estado", "pendente");
+                if (res.error) erro(Error("falha na correção de movimento"));
+                else {
+                  if (mudar.data) corrigidas++;
+                  if (mudar.banco) rotulos++;
                 }
               }
             }
@@ -312,6 +379,7 @@ export async function puxar(
     itens: itens.length,
     novas,
     corrigidas,
+    rotulos,
     porBanco,
     enviados,
     erros,
