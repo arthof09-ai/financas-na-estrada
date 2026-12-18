@@ -13,7 +13,7 @@ OK · interrupção por saldo, meia-noite, defesa dos recordes e ações dos est
 OK · ajustes, catálogo, horas, mês híbrido e taxas da semana e do ano
 Planos, calendário, parcelas, PWA offline e isolamento dos perfis OK
 Fusão, conflito e exclusão OK
-Tempos de montagem em ms {'500': 3, '5000': 16, '20000': 12}
+Tempos de montagem em ms {'500': 4, '5000': 15, '20000': 26}
 Virada às 04h OK
 OK · sincronização com os fontes
 OK · normalização de três perfis legados e isolamento de registros inválidos
@@ -135,5 +135,5 @@ OK · interrupção por saldo, meia-noite, defesa dos recordes e ações dos est
 OK · ajustes, catálogo, horas, mês híbrido e taxas da semana e do ano
 Planos, calendário, parcelas, PWA offline e isolamento dos perfis OK
 Fusão, conflito e exclusão OK
-Tempos de montagem em ms {'500': 3, '5000': 14, '20000': 18}
+Tempos de montagem em ms {'500': 3, '5000': 26, '20000': 18}
 Virada às 04h OK

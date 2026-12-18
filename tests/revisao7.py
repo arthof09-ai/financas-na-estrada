@@ -40,7 +40,7 @@ with sync_playwright() as pw:
         p.locator(seletor).first.tap()
         p.wait_for_function('!navegando && !agendado')
     print("Revisão 7 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===11 && fontesVisiveis().length===5")
+    assert ev("REVISAO_APP===13 && fontesVisiveis().length===5")
     assert "Diária" in p.inner_text(".fontes h2") and "De onde veio" not in p.inner_text(".fontes h2")
     def conferir(n):
         assert ev("""n=>{
@@ -112,6 +112,8 @@ with sync_playwright() as pw:
        Object.assign(S.cartoes[0],{ponteId:'456',banco:'Digio',pagoCiclo:null,limite:4000,minimo:30,limiteDisponivel:1000,atualizadoEm:hojeISO()});
        S.contas[0].saldo=-200;render()""")
     assert p.is_visible('[data-paga-cartao]') and p.is_visible('[data-conta] .valor-neg')
+    # Revisão 12: o disponível fica nos detalhes do cartão.
+    p.locator('.detalhes-cartao summary').first.tap()
     assert 'Disponível' in p.inner_text('.cartao-banco')
     toque('[data-inv]')
     assert not p.is_editable('#fBanco')

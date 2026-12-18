@@ -40,7 +40,7 @@ with sync_playwright() as pw:
         p.locator(seletor).first.tap()
         p.wait_for_function('!navegando && !agendado')
     print("Revisão 8 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===11")
+    assert ev("REVISAO_APP===13")
     def cabe():
         assert ev("document.documentElement.scrollWidth<=innerWidth"), (p.viewport_size,ev("UI.secao"))
     ev("""UI.dia='2025-01-01';ativarFonte('outros',false);ativarFonte('bolo',false);render()""")
@@ -99,7 +99,9 @@ with sync_playwright() as pw:
     ev("""S.cartoes[0].pagoCiclo=null;Object.assign(S.cartoes[0],
        {limite:4567.89,minimo:0,limiteDisponivel:3000});irPara('contas')""")
     assert p.is_visible('.anel-carteira')
-    assert p.locator('.limites b').count()==3 and '0,00' in p.inner_text('.limites')
+    # Revisão 12: limite, disponível e mínimo ficam nos detalhes do cartão.
+    toque('.detalhes-cartao summary')
+    assert p.locator('.limites .det-linha b').count()>=3 and '0,00' in p.inner_text('.limites')
     for grupo in ['saldos','invest','cartoes','fixas']:
         toque('[data-atalho=carteira-'+grupo+']')
         assert ev('document.activeElement.id')=='carteira-'+grupo

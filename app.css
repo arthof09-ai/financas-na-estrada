@@ -2706,3 +2706,114 @@ h3.sub {
     transition: none;
   }
 }
+/* Revisão 12 · cartão só com o essencial; o resto nos detalhes */
+.detalhes-cartao {
+  margin-top: 10px;
+  border: var(--borda);
+  border-radius: 14px;
+  background: var(--cartao);
+}
+.detalhes-cartao > summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: var(--toque);
+  padding: 8px 12px;
+  font-weight: 700;
+  font-size: 0.92rem;
+  cursor: pointer;
+  list-style: none;
+}
+.detalhes-cartao > summary::-webkit-details-marker {
+  display: none;
+}
+.detalhes-cartao > summary svg {
+  flex: none;
+  transition: transform 0.16s;
+}
+.detalhes-cartao[open] > summary svg {
+  transform: rotate(90deg);
+}
+.detalhes-cartao > summary small {
+  color: var(--suave);
+  font-weight: 550;
+  font-size: 0.78rem;
+}
+.detalhes-lista.limites {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+  margin: 0;
+  padding: 0 12px 4px;
+}
+.det-linha {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 10px 0;
+  border-top: var(--borda);
+}
+.det-linha > span {
+  font-size: 0.88rem;
+  font-weight: 620;
+}
+.det-linha > b {
+  font-size: 0.95rem;
+  text-align: right;
+}
+.det-linha > small {
+  grid-column: 1 / -1;
+  color: var(--suave);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+.detalhes-cartao .atualizacao {
+  display: block;
+  padding: 0 12px 10px;
+}
+.cartao-resumo {
+  display: grid;
+  gap: 2px;
+  margin: 10px 0 2px;
+}
+.cartao-resumo span,
+.cartao-resumo small {
+  color: var(--suave);
+  font-size: 0.84rem;
+}
+.cartao-resumo b {
+  font-size: 1.5rem;
+  letter-spacing: -0.8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .detalhes-cartao > summary svg {
+    transition: none;
+  }
+}
+/* Revisão 12.1 · limite e disponível na cara do cartão, sem disputar com a fatura */
+.limites-cara {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #ffffff26;
+  color: #d5ece8;
+  font-size: 0.8rem;
+  font-weight: 550;
+}
+.limites-cara b {
+  color: white;
+  font-weight: 700;
+  font-size: 0.86rem;
+  letter-spacing: -0.2px;
+}
+/* Revisão 13 · Pagar no banco */
+a.pagar-banco {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 42px;
+  text-decoration: none;
+}

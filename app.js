@@ -1436,26 +1436,95 @@ function acoesCobranca(c, v, cartao) {
   const tipo = cartao ? "cartao" : "comp";
   const semPagamento = cartao ? v.semCobranca : v.futura;
   return `<span class="acoes-cartao">
-    ${cartao ? `<button class="link" data-gastos-cartao="${esc(c.id)}">${ic("receipt-text", 15)} Ver gastos</button>` : ""}
+    ${cartao ? `<button class="link" data-gastos-cartao="${esc(c.id)}">${ic("receipt-text", 15)} Ver gastos</button>${botaoPagarNoBanco(c)}` : ""}
     <button class="link" data-edit-${tipo}="${esc(c.id)}">${ic("pencil", 15)} Editar</button>
     ${v.pago || semPagamento ? "" : `<button class="btn peq" data-paga-${tipo}="${esc(c.id)}">${ic("circle-check", 16)} Marcar como ${!cartao && c.tipo === "receita" ? "recebido" : "paga"}</button>`}
   </span>`;
 }
-function cartaoCredito(c, hoje) {
-  const v = vencimentoCartao(c, hoje);
-  const info = [
+// Revisão 12 (item 18): na cara do cartão só o essencial — fatura do mês,
+// vencimento e situação; desde a 12.1 também limite e disponível, numa linha
+// secundária. Comprometido, mínimo, as explicações e a data da atualização
+// ficam nos detalhes.
+function vencimentoDoCartao(c, v) {
+  if (diaValido(c.vencimento)) return dataCurta(c.vencimento);
+  if (v.due) return dataCurta(v.due);
+  return c.vencDia ? "todo dia " + pad(c.vencDia) : "";
+}
+function detalhesCartao(c, v) {
+  const num = (k) => Number.isFinite(c[k]);
+  const linhas = [];
+  const linha = (rotulo, valor, explica, classe = "") =>
+    linhas.push(
+      `<div class="det-linha ${classe}"><span>${rotulo}</span><b>${valor}</b>${explica ? `<small>${explica}</small>` : ""}</div>`,
+    );
+  linha(
+    "Fatura do mês",
+    fmt(c.fatura),
+    "O valor desta fatura, cobrado no vencimento. Não inclui as parcelas que caem nos meses seguintes.",
+  );
+  const venc = vencimentoDoCartao(c, v);
+  if (venc) linha("Vencimento", esc(venc), "");
+  if (num("limite")) linha("Limite", fmt(c.limite), "");
+  if (num("limiteDisponivel"))
+    linha(
+      "Disponível",
+      fmt(c.limiteDisponivel),
+      "O banco já desconta do disponível tudo o que está comprometido: a fatura do mês e as parcelas futuras.",
+    );
+  if (num("limite") && num("limiteDisponivel")) {
+    const comprometido = r2(c.limite - c.limiteDisponivel);
+    const futuro = r2(comprometido - (+c.fatura || 0));
+    linha(
+      "Comprometido",
+      fmt(comprometido),
+      futuro > 0.004
+        ? `Limite menos disponível. Além da fatura do mês, ${fmt(futuro)} são parcelas e compras dos meses seguintes.`
+        : "Limite menos disponível.",
+      "comprometido",
+    );
+  }
+  if (num("minimo"))
+    linha(
+      "Pagamento mínimo",
+      fmt(c.minimo),
+      c.minimo === 0 ? "O banco não pede pagamento mínimo nesta fatura." : "",
+    );
+  if (!num("limite") && !num("limiteDisponivel") && !num("minimo"))
+    linha(
+      "Limite e disponível",
+      "—",
+      c.ponteId
+        ? "O banco ainda não informou o limite deste cartão."
+        : "Cartão cadastrado à mão: limite e disponível aparecem quando forem informados em Editar.",
+    );
+  return `<div class="detalhes-lista limites">${linhas.join("")}</div>
+    ${c.atualizadoEm ? `<small class="atualizacao">Atualizado em ${esc(dataCurta(c.atualizadoEm))}</small>` : ""}`;
+}
+// Revisão 12.1 (palavra do dono): limite total e disponível também na cara do
+// cartão, numa linha secundária. Sem limite conhecido, a linha não aparece.
+function limitesNaCara(c) {
+  const itens = [
     ["limite", "Limite"],
     ["limiteDisponivel", "Disponível"],
-    ["minimo", "Mínimo"],
   ].filter(([k]) => Number.isFinite(c[k]));
+  return itens.length
+    ? `<div class="limites-cara">${itens.map(([k, t]) => `<span>${t} <b>${fmt(c[k])}</b></span>`).join("")}</div>`
+    : "";
+}
+function cartaoCredito(c, hoje) {
+  const v = vencimentoCartao(c, hoje);
+  const aberto = UI.cartoesAbertos?.has(c.id);
   return `<article class="cartao-banco">
     <div class="plastico" role="button" tabindex="0" data-gastos-cartao="${esc(c.id)}" aria-label="${esc(nomeCadastro(c))}: ver a fatura item a item e os gastos">
      ${cabecalhoBanco(c, "Cartão")}
-     <div class="fatura"><span>Fatura</span><b>${fmt(c.fatura)}</b></div>
+     <div class="fatura"><span>Fatura do mês</span><b>${fmt(c.fatura)}</b></div>
      <div class="situacao ${v.pago ? "paga" : v.estado}">${ic(v.pago ? "circle-check" : "calendar-days", 16)}<span>${textoVencimento(v)}${v.semCobranca && diaValido(c.vencimento) ? " · Vencimento " + dataCurta(c.vencimento) : ""}</span></div>
+     ${limitesNaCara(c)}
     </div>
-    ${info.length ? `<div class="limites">${info.map(([k, t]) => `<div><small>${t}</small><b>${fmt(c[k])}</b></div>`).join("")}</div>` : ""}
-    ${c.atualizadoEm ? `<small class="atualizacao">Atualizado em ${esc(dataCurta(c.atualizadoEm))}</small>` : ""}
+    <details class="detalhes-cartao" data-detalhes-cartao="${esc(c.id)}"${aberto ? " open" : ""}>
+      <summary>${ic("chevron-right", 16)}Detalhes do cartão<small>comprometido, mínimo e explicações</small></summary>
+      ${detalhesCartao(c, v)}
+    </details>
     ${acoesCobranca(c, v, true)}
   </article>`;
 }
@@ -1538,6 +1607,14 @@ function renderContas() {
     (el) => (el.onclick = () => formConta(el.dataset.conta)),
   );
   $("#addCartao").onclick = () => formCartao(null);
+  // Detalhes abertos continuam abertos quando a tela se redesenha.
+  $$("[data-detalhes-cartao]", el).forEach(
+    (d) =>
+      (d.ontoggle = () => {
+        UI.cartoesAbertos = UI.cartoesAbertos || new Set();
+        UI.cartoesAbertos[d.open ? "add" : "delete"](d.dataset.detalhesCartao);
+      }),
+  );
   // Revisão 11: tocar no cartão abre a fatura item a item e a gestão dele.
   $$("[data-gastos-cartao]", el).forEach((b) => {
     b.onclick = () => irParaGastos(b.dataset.gastosCartao);
@@ -2838,7 +2915,7 @@ let sb = null,
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
 const BUILD_APP = 40,
-  REVISAO_APP = 11;
+  REVISAO_APP = 13;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), {

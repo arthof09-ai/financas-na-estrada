@@ -46,7 +46,7 @@ with sync_playwright() as pw:
     def sem_agregador():
         assert "pluggy" not in p.inner_text("body").lower()
     print("Revisão 11 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===11")
+    assert ev("REVISAO_APP===13")
     # Item 23: só "Estrada" fica verde no nome ao lado da logo.
     assert ev("""$$('.brand > span').every(s=>s.innerHTML.replace(/\\s+/g,' ')==='Finanças<br>na <em>Estrada</em>') &&
       $$('.brand em').every(e=>e.textContent==='Estrada' && getComputedStyle(e).color!==getComputedStyle(e.parentElement).color)""")
@@ -159,7 +159,6 @@ with sync_playwright() as pw:
     if mini and "--capturas" in sys.argv:
         Path("docs/revisao11").mkdir(parents=True, exist_ok=True)
         p.set_viewport_size({"width":390,"height":1700})
-        ev("$('#toast').classList.remove('visivel')")
         toque(f'[data-ver-cartao="{inter}"]')
         ev("window.scrollTo(0,0)")
         p.wait_for_timeout(300)

@@ -129,6 +129,57 @@ function nomeCadastro(c, investimento = false) {
   );
 }
 
+// Revisão 13 (item 21) · "Pagar no banco". Só bancos com o aplicativo
+// conferido na loja (pacote Android) e o site oficial. A instituição vem da
+// identificação de verdade do cartão (nunca do agregador); fora desta lista,
+// ou sem instituição, o botão não aparece. A ferramenta de conexão só lê: o
+// pagamento é sempre no aplicativo do banco, com a senha do dono. Nenhum
+// atalho até a tela da fatura foi provado, por isso o botão abre o aplicativo
+// (tela inicial, depois da senha) e, sem ele, o site do banco.
+const APPS_PAGAMENTO = {
+  caixa: {
+    pacote: "br.gov.caixa.cartoes",
+    app: "Cartões CAIXA",
+    site: "https://www.caixa.gov.br/atendimento/aplicativos/app-cartoes/Paginas/default.aspx",
+  },
+  inter: {
+    pacote: "br.com.intermedium",
+    app: "Inter",
+    site: "https://inter.co/",
+  },
+  itau: { pacote: "com.itau", app: "Itaú", site: "https://www.itau.com.br/" },
+  digio: {
+    pacote: "br.com.digio",
+    app: "Digio",
+    site: "https://www.digio.com.br/",
+  },
+};
+function destinoPagamento(c, ua = navigator.userAgent) {
+  const marca = identidadeBanco(c || {});
+  const destino = marca.arquivo && APPS_PAGAMENTO[marca.arquivo];
+  if (!destino) return null;
+  // Android: abre o aplicativo pelo pacote; sem ele, o navegador cai no site.
+  const href = /Android/i.test(ua || "")
+    ? "intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=" +
+      destino.pacote +
+      ";S.browser_fallback_url=" +
+      encodeURIComponent(destino.site) +
+      ";end"
+    : destino.site;
+  return {
+    ...destino,
+    banco: marca.nome,
+    arquivo: marca.arquivo,
+    href,
+    android: href.startsWith("intent:"),
+  };
+}
+function botaoPagarNoBanco(c) {
+  const d = destinoPagamento(c);
+  if (!d) return "";
+  return `<a class="link pagar-banco" data-pagar-banco="${esc(c.id)}" href="${esc(d.href)}"${d.android ? "" : ' target="_blank" rel="noopener"'} aria-label="Pagar no banco: abrir ${d.android ? "o aplicativo" : "o site"} ${esc(d.banco)}">${ic("landmark", 15)} Pagar no banco</a>`;
+}
+
 function previaBanco(campo) {
   const previa = document.createElement("div");
   previa.className = "previa-banco";
