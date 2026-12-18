@@ -7,6 +7,14 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="theme-color" content="#073f39" />
+    <!-- Revisão 14 (V5): só o próprio site e o projeto Supabase. Sem scripts
+         em linha nem de terceiros. frame-ancestors não vale em meta: ver o
+         guarda de enquadramento em inicio.js. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://jlnsyyvrnnqwafrsyyob.supabase.co wss://jlnsyyvrnnqwafrsyyob.supabase.co; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+    />
+    <meta name="referrer" content="no-referrer" />
     <title>Finanças na Estrada</title>
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" type="image/png" href="icon-192-f40r6.png" />

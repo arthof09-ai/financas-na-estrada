@@ -40,7 +40,7 @@ with sync_playwright() as pw:
         p.locator(seletor).first.tap()
         p.wait_for_function('!navegando && !agendado')
     print("Revisão 8 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===13")
+    assert ev("REVISAO_APP===14")
     def cabe():
         assert ev("document.documentElement.scrollWidth<=innerWidth"), (p.viewport_size,ev("UI.secao"))
     ev("""UI.dia='2025-01-01';ativarFonte('outros',false);ativarFonte('bolo',false);render()""")

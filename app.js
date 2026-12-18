@@ -1,4 +1,13 @@
 "use strict";
+// Revisão 14 (V5): sem cabeçalhos HTTP no GitHub Pages, frame-ancestors não
+// vale; dentro da moldura de outro site o aplicativo não se mostra
+// (clickjacking) e tenta abrir-se fora dela.
+if (window.top !== window.self) {
+  document.documentElement.style.display = "none";
+  try {
+    window.top.location.replace(window.self.location.href);
+  } catch {}
+}
 /* ================= utilidades ================= */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -2512,9 +2521,8 @@ function renderPerfil() {
     <p class="pequeno">A ligação com o banco permite consultar os dados que você autorizar. Esta ponte não movimenta dinheiro. Nunca informe a senha do banco aqui nem compartilhe códigos de segurança.</p>
     <button class="btn" id="verTutorial">Ver tutorial ${ic("chevron-right", 17)}</button>
     <details ${DEMO ? "hidden" : ""}><summary>Conexões bancárias · chaves locais</summary>
-    <p class="pequeno">Chaves da sua conta no <b>serviço de conexão</b>. Ficam guardadas <b>só neste aparelho</b>. A ponte automática usa as credenciais configuradas no servidor. Estes campos são apenas para consulta local.</p>
-    <div class="campo"><label>Client ID</label><input id="pPluggyId" type="text" value="${esc(chavesLocais().pluggyId)}" placeholder="00000000-0000-0000-0000-000000000000"></div>
-    <div class="campo"><label>Client Secret</label><input id="pPluggySecret" type="password" value="${esc(chavesLocais().pluggySecret)}" placeholder="••••••••"></div>
+    <p class="pequeno">Identificador da sua conta no <b>serviço de conexão</b>, guardado <b>só neste aparelho</b>, para consulta. A ponte automática usa as credenciais configuradas no servidor; por segurança, o aplicativo não guarda nenhuma chave secreta.</p>
+    <div class="campo"><label>Client ID</label><input id="pPluggyId" type="text" value="${esc(chavesLocais().pluggyId)}" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></div>
     <button class="btn" id="pSalvarPluggy">Salvar chaves</button></details></div>
   <div class="grupo">
     <h2><img src="icon-192-f40r6.png" width="40" height="40" alt="F com estrada" class="logo"> Ícone do aplicativo</h2>
@@ -2591,12 +2599,9 @@ function renderPerfil() {
   $("#pSalvarPluggy").onclick = () => {
     localStorage.setItem(
       CHAVE + ".pluggy",
-      JSON.stringify({
-        pluggyId: $("#pPluggyId").value.trim(),
-        pluggySecret: $("#pPluggySecret").value.trim(),
-      }),
+      JSON.stringify({ pluggyId: $("#pPluggyId").value.trim() }),
     );
-    toast("Chaves salvas neste aparelho");
+    toast("Identificador salvo neste aparelho");
   };
   $("#pExportar").onclick = exportarBackup;
   $("#pImportar").onclick = () => $("#inputImport").click();
@@ -2915,7 +2920,7 @@ let sb = null,
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
 const BUILD_APP = 40,
-  REVISAO_APP = 13;
+  REVISAO_APP = 14;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), {

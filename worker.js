@@ -1,6 +1,6 @@
 /* Finanças na Estrada — service worker (offline + instalável + notificações) */
 const PREFIX = "financas-na-estrada:" + self.registration.scope + ":";
-const CACHE = PREFIX + "40.13";
+const CACHE = PREFIX + "40.14";
 const ARQUIVOS = [
   "./index.html",
   "./app.min.js",
@@ -63,7 +63,15 @@ self.addEventListener("push", (e) => {
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const destino = (e.notification.data && e.notification.data.url) || "./";
+  // Revisão 14 (V9): só endereços dentro do próprio aplicativo.
+  let destino = self.registration.scope;
+  try {
+    const pedido = new URL(
+      (e.notification.data && e.notification.data.url) || "./",
+      self.registration.scope,
+    );
+    if (pedido.href.startsWith(self.registration.scope)) destino = pedido.href;
+  } catch {}
   e.waitUntil(
     self.clients
       .matchAll({ type: "window", includeUncontrolled: true })

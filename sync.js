@@ -23,10 +23,21 @@ function semSegredos(s) {
   const { pluggyId, pluggySecret, ...settings } = s.settings;
   return { ...s, settings };
 }
+// Revisão 14 (V4): o Client Secret da Pluggy nunca fica no aparelho. Só o
+// Client ID (identificador, não segredo) continua guardado para consulta; um
+// segredo antigo que ainda esteja no aparelho é apagado na leitura.
 function chavesLocais() {
   try {
     const dados = JSON.parse(localStorage.getItem(CHAVE + ".pluggy") || "{}");
-    if (objeto(dados)) return dados;
+    if (objeto(dados)) {
+      if ("pluggySecret" in dados) {
+        delete dados.pluggySecret;
+        if (dados.pluggyId)
+          localStorage.setItem(CHAVE + ".pluggy", JSON.stringify(dados));
+        else localStorage.removeItem(CHAVE + ".pluggy");
+      }
+      return dados;
+    }
   } catch {}
   return {};
 }
@@ -678,16 +689,10 @@ function migrarLegado(remoto) {
     localStorage.setItem(destino, lugar);
   if (antigo) {
     const st = original.settings || {};
-    if (
-      (st.pluggyId || st.pluggySecret) &&
-      !localStorage.getItem(CHAVE + ".pluggy")
-    )
+    if (st.pluggyId && !localStorage.getItem(CHAVE + ".pluggy"))
       localStorage.setItem(
         CHAVE + ".pluggy",
-        JSON.stringify({
-          pluggyId: st.pluggyId,
-          pluggySecret: st.pluggySecret,
-        }),
+        JSON.stringify({ pluggyId: st.pluggyId }),
       );
     // A cópia por conta pode já conter alterações do build 40 em teste.
     if (localStorage.getItem(CHAVE)) {
@@ -880,19 +885,11 @@ async function sincronizar(preferencia) {
       migrarLegado(remoto);
       // A única origem identificada das antigas chaves é a própria linha sob RLS.
       const st = data?.estado?.settings;
-      if (
-        st &&
-        (st.pluggyId || st.pluggySecret) &&
-        !localStorage.getItem(CHAVE + ".pluggy")
-      ) {
+      if (st && st.pluggyId && !localStorage.getItem(CHAVE + ".pluggy"))
         localStorage.setItem(
           CHAVE + ".pluggy",
-          JSON.stringify({
-            pluggyId: st.pluggyId,
-            pluggySecret: st.pluggySecret,
-          }),
+          JSON.stringify({ pluggyId: st.pluggyId }),
         );
-      }
       if (!data && !iguais(baseSync, estadoVazio()))
         throw new EstadoIlegivel(
           "A cópia esperada não foi encontrada na nuvem.",

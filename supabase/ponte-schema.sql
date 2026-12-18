@@ -41,9 +41,9 @@ create table if not exists public.ponte_itens (
 alter table public.ponte_itens enable row level security;
 grant select, insert, update, delete on public.ponte_itens to service_role;
 
-insert into public.ponte_itens (item_id, user_id, banco) values
-  ('7744dafc-58c0-4fc4-9777-1edd949c74ee', 'b4f52139-f517-45dc-94e3-178194f5e2c1', 'Caixa'),
-  ('70eed9ac-402e-4e08-9091-6fbef906f14e', 'b4f52139-f517-45dc-94e3-178194f5e2c1', 'Inter'),
-  ('83b02e34-e19a-4baf-836f-48454e411045', 'b4f52139-f517-45dc-94e3-178194f5e2c1', 'Itaú'),
-  ('a9f54281-f92d-4bbd-8853-83797829212b', 'b4f52139-f517-45dc-94e3-178194f5e2c1', 'Digio')
-on conflict (item_id) do nothing;
+-- Revisão 14 (V2): os itens reais do dono NÃO ficam no repositório.
+-- Cadastrar cada ligação pelo painel/console do Supabase, uma linha por banco:
+--   insert into public.ponte_itens (item_id, user_id, banco)
+--   values ('<item_id da Pluggy>', '<uuid do utilizador>', '<Banco>')
+--   on conflict (item_id) do nothing;
+-- As linhas que já existem no banco não são tocadas por este arquivo.

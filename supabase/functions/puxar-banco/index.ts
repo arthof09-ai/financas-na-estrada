@@ -10,6 +10,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { DONO } from "./carteira.ts";
 import { puxar, type Aviso } from "./ponte.ts";
+import { autorizado } from "../_shared/seguranca.ts";
 
 const PLUGGY = "https://api.pluggy.ai";
 
@@ -97,10 +98,7 @@ async function pushHForte(
 
 Deno.serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if (
-    !serviceKey ||
-    req.headers.get("Authorization") !== `Bearer ${serviceKey}`
-  ) {
+  if (!(await autorizado(req, serviceKey))) {
     return new Response(JSON.stringify({ error: "unauthorized" }), {
       status: 401,
     });

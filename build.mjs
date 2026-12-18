@@ -48,6 +48,15 @@ if (demo) {
     ].map((p) => "assets/" + p),
   ])
     copyFileSync(arq, join(destino, arq));
+  // Revisão 14: a demonstração não fala com servidor nenhum, nem na CSP.
+  const html = join(destino, "index.html");
+  writeFileSync(
+    html,
+    readFileSync(html, "utf8").replace(
+      /connect-src 'self'[^;"]*/,
+      "connect-src 'self'",
+    ),
+  );
 }
 // O PNG é a arte aprovada. O SVG serve apenas para enquadrar o bitmap
 // nos tamanhos de instalação, sem redesenhar a letra.
