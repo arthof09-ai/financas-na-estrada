@@ -850,19 +850,19 @@ function avisosVencimento() {
       out.push({
         nivel: "vermelho",
         acao,
-        html: `A fatura do <b>${esc(c.nome)}${c.final ? " final " + esc(c.final) : ""}</b> venceu dia ${dataCurta(v.due)} (${fmt(c.fatura)}).`,
+        html: `${seloBanco(c)}A fatura do <b>${esc(c.nome)}${c.final ? " final " + esc(c.final) : ""}</b> venceu dia ${dataCurta(v.due)} (${fmt(c.fatura)}).`,
       });
     else if (v.estado === "hoje")
       out.push({
         nivel: "vermelho",
         acao,
-        html: `A fatura do <b>${esc(c.nome)}${c.final ? " final " + esc(c.final) : ""}</b> vence <b>HOJE</b> (${fmt(c.fatura)}).`,
+        html: `${seloBanco(c)}A fatura do <b>${esc(c.nome)}${c.final ? " final " + esc(c.final) : ""}</b> vence <b>HOJE</b> (${fmt(c.fatura)}).`,
       });
     else if (v.estado === "perto")
       out.push({
         nivel: "amarelo",
         acao,
-        html: `A fatura do <b>${esc(c.nome)}${c.final ? " final " + esc(c.final) : ""}</b> vence em <b>${v.dias} dia${v.dias === 1 ? "" : "s"}</b> (${fmt(c.fatura)}).`,
+        html: `${seloBanco(c)}A fatura do <b>${esc(c.nome)}${c.final ? " final " + esc(c.final) : ""}</b> vence em <b>${v.dias} dia${v.dias === 1 ? "" : "s"}</b> (${fmt(c.fatura)}).`,
       });
   }
   for (const c of S.compromissos) {
@@ -1020,7 +1020,7 @@ function renderLancamentos() {
         (tx) => `
       <div class="linha" style="align-items:flex-start">
         <span><b>${tx.tipo === "DEBIT" ? "−" : "+"} ${fmt(Math.abs(Number(tx.valor) || 0))}</b><br>
-        <span class="pequeno">${esc(tx.banco)} · ${dataCurta(tx.data)}<br>${esc(tx.descricao || "")}</span></span>
+        <span class="pequeno">${seloBanco(tx, tx.banco)} ${dataCurta(tx.data)}<br>${esc(tx.descricao || "")}</span></span>
         <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center">
           <input type="date" aria-label="Data da corrida" data-dia-tx="${esc(tx.id)}" value="${esc(tx.data)}"><select aria-label="Fonte sugerida" data-fonte-tx="${esc(tx.id)}">${fontesBanco(
             tx,
@@ -1380,22 +1380,6 @@ function textoVencimento(v) {
     return `Vence em ${v.dias} dias (${dataCurta(v.due)})${parc}`;
   return `Vence ${dataCurta(v.due)} (faltam ${v.dias} dias)${parc}`;
 }
-function identidadeBanco(item) {
-  const { nome, arquivo } = reconhecerBanco(item);
-  const iniciais = nome
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0])
-    .join("")
-    .toUpperCase();
-  return {
-    nome,
-    arquivo,
-    icone: arquivo
-      ? `<img class="marca banco" src="assets/bancos/${arquivo}.png" alt="">`
-      : `<span class="marca banco" aria-hidden="true">${iniciais ? esc(iniciais) : ic("landmark")}</span>`,
-  };
-}
 function campoBanco(c) {
   const banco = bancoInformado(c);
   return `<div class="campo"><label for="fBanco">Instituição${c.ponteId && banco ? " · banco conectado" : ""}</label>
@@ -1421,18 +1405,13 @@ function dataDoValor(c, nome, antes, depois) {
   return { atualizadoEm: hojeISO() };
 }
 function cabecalhoBanco(c, produto) {
-  // Em "Reserva · CDB XP", XP pode ser o emissor, não a corretora.
-  const origem =
-    produto === "Produto" && !bancoInformado(c)
-      ? { ...c, nome: String(c.nome || "").split(" · ")[0] }
-      : c;
-  const { nome, icone } = identidadeBanco(origem);
+  const { nome, icone, cor } = identidadeBanco(c, produto === "Produto");
   const detalhe = c.nome !== nome ? esc(c.nome) : "";
   const descricao =
     detalhe && produto !== "Produto"
       ? detalhe
       : produto + (detalhe ? " · " + detalhe : "");
-  return `<span class="identidade">${icone}<span class="dados-banco">
+  return `<span class="identidade marca-cor" style="--cor-banco:${cor}">${icone}<span class="dados-banco">
     <span class="instituicao">${esc(nome) || (produto === "Cartão" ? "Instituição não informada" : "Informar instituição")}</span>
     <small>${descricao}${produto === "Cartão" && c.final ? " · final " + esc(c.final) : ""}</small>
   </span></span>`;
@@ -1501,6 +1480,7 @@ function renderContas() {
   const totContas = r2(S.contas.reduce((a, c) => a + (+c.saldo || 0), 0));
   const totInv = r2(S.investimentos.reduce((a, c) => a + (+c.valor || 0), 0));
   const total = r2(totContas + totInv);
+  const bancos = composicaoPorBanco(S.contas, S.investimentos);
   const percentual =
     total > 0 && totContas >= 0 && totInv >= 0
       ? (100 * totContas) / total
@@ -1509,7 +1489,8 @@ function renderContas() {
   el.innerHTML = `
   <div class="carteira-capa">
     <div class="soma-carteira"><div><h2>${ic("wallet")} Carteira total</h2><strong>${fmt(total)}</strong></div>
-    ${percentual !== null ? `<span class="anel-carteira" aria-hidden="true" style="--contas:${percentual}%">${ic("wallet", 22)}</span>` : ""}</div>
+    </div>
+    ${percentual !== null ? `<div class="barra-tipos" aria-hidden="true" style="--contas:${percentual}%"></div>` : ""}
     <div class="composicao"><span>Nas contas<b>${fmt(totContas)}</b></span><span>Investimentos<b>${fmt(totInv)}</b></span></div>
   </div>
   ${atalhos([
@@ -1518,6 +1499,7 @@ function renderContas() {
     ["carteira-cartoes", "credit-card", "Cartões"],
     ["carteira-fixas", "calendar-days", "Fixas"],
   ])}
+  ${graficoBancos(bancos, total)}
   <div class="painel-contas">
   <div class="coluna">
   <section class="grupo" id="carteira-saldos">
@@ -1541,6 +1523,7 @@ function renderContas() {
   </section>
   </div></div>`;
   ligarAtalhos(el);
+  ligarGrafico(el, bancos);
   $("#addConta").onclick = () => formConta(null);
   $$("[data-conta]").forEach(
     (el) => (el.onclick = () => formConta(el.dataset.conta)),
@@ -1592,6 +1575,7 @@ function formConta(id) {
     ${campoBanco(c)}
     <div class="campo"><label>Saldo (R$)</label><input id="fSaldo" type="number" inputmode="decimal" step="0.01" value="${c.saldo ?? ""}"></div>
     ${botoesForm("f", !!id)}`);
+  previaBanco($("#fBanco"));
   $("#fCanc").onclick = fecharModal;
   $("#fSalvar").onclick = () => {
     const nome = $("#fNome").value.trim();
@@ -1645,6 +1629,7 @@ function formCartao(id) {
     <div class="campo"><label>Dia do vencimento da fatura</label><input id="fVenc" type="number" min="1" max="31" value="${c.vencDia}"></div>
     <div class="campo"><label>Valor da fatura atual (R$)</label><input id="fFat" type="number" inputmode="decimal" step="0.01" value="${c.fatura ?? ""}"></div>
     ${botoesForm("f", !!id)}`);
+  previaBanco($("#fBanco"));
   $("#fCanc").onclick = fecharModal;
   $("#fSalvar").onclick = () => {
     const nome = $("#fNome").value.trim();
@@ -1689,6 +1674,7 @@ function formInv(id) {
     ${campoBanco(c)}
     <div class="campo"><label>Valor (R$)</label><input id="fValor" type="number" inputmode="decimal" step="0.01" value="${c.valor ?? ""}"></div>
     ${botoesForm("f", !!id)}`);
+  previaBanco($("#fBanco"));
   $("#fCanc").onclick = fecharModal;
   $("#fSalvar").onclick = () => {
     const nome = $("#fNome").value.trim();
@@ -2470,6 +2456,7 @@ function renderPerfil() {
 </p>
   </div>`;
   ligarPerfil();
+  previaBanco($("#pBancoBolo"));
   $("#verTutorial").onclick = () => guiaPerfil("banco");
   $("#renovarIcone").onclick = () => guiaPerfil("icone");
   $("#pSalvarCfg").onclick = () => {
@@ -2831,7 +2818,7 @@ let sb = null,
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
 const BUILD_APP = 40,
-  REVISAO_APP = 8;
+  REVISAO_APP = 9;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), {

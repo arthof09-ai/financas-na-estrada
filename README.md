@@ -1,6 +1,8 @@
-# Finanças na Estrada · Build 40 · Revisão 8 para avaliação
+# Finanças na Estrada · Build 40 · Revisão 9 para avaliação
 
 O repositório de trabalho é `financas-na-estrada-novo`. A versão em uso pelos motoristas continua no endereço oficial. Esta proposta parte do commit `75d602b`, build 39. Veja a [rodada 3 e o relatório de auditoria](RODADA-3.md), as [correções da revisão 2](CORRECOES-B40.md) e o [diagnóstico original](DIAGNOSTICO.md).
+
+Na [revisão 9](RELATORIO-REVISAO-9.md), abra **Contas** e toque numa fatia ou na instituição para ver quanto está nas contas e quanto está aplicado. O gráfico usa as cores das 48 marcas locais. [Veja as capturas e a paleta](docs/revisao9/README.md) e [consulte a saída dos testes](TESTES-REVISAO-9.txt).
 
 A [revisão 8 e sua auditoria](RELATORIO-REVISAO-8.md) partem da [revisão 7](RELATORIO-REVISAO-7.md), commit `cb60764`. [Veja as capturas](docs/revisao8/README.md), [as instituições verificadas](docs/revisao8/bancos.md) e a [execução da suíte](TESTES-REVISAO-8.txt).
 

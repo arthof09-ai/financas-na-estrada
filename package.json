@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "node build.mjs",
-    "test": "npm run build && python tests/app.py && python tests/sync.py && python tests/sync.py --min && node tests/banco.mjs && node tests/ponte6.mjs && python tests/revisao6.py && python tests/revisao6.py --min && python tests/revisao7.py && python tests/revisao7.py --min && python tests/revisao8.py && python tests/revisao8.py --min && python tests/demo.py"
+    "test": "npm run build && python tests/app.py && python tests/sync.py && python tests/sync.py --min && node tests/banco.mjs && node tests/ponte6.mjs && python tests/revisao6.py && python tests/revisao6.py --min && python tests/revisao7.py && python tests/revisao7.py --min && python tests/revisao8.py && python tests/revisao8.py --min && python tests/revisao9.py && python tests/revisao9.py --min && python tests/demo.py"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",

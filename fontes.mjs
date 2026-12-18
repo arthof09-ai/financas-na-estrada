@@ -10,6 +10,6 @@ export function fontes() {
   return [
     '"use strict"',
     bancos,
-    ...["app", "sync", "painel", "demo", "inicio"].map(ler),
+    ...["app", "carteira", "sync", "painel", "demo", "inicio"].map(ler),
   ].join("\n;\n");
 }

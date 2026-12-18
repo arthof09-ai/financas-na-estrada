@@ -1656,24 +1656,222 @@ details.ano summary:hover {
   line-height: 1.16;
   margin-top: 6px;
 }
-.anel-carteira {
-  display: grid;
-  place-items: center;
-  position: relative;
-  isolation: isolate;
-  border-radius: 50%;
-  background: conic-gradient(#54ebbc var(--contas), #ffd28b 0);
-  width: clamp(62px, 19vw, 90px);
-  aspect-ratio: 1;
-  flex: none;
+.barra-tipos {
+  height: 6px;
+  border-radius: 8px;
+  margin-top: 16px;
+  background: linear-gradient(
+    90deg,
+    #54ebbc var(--contas),
+    #ffd28b var(--contas)
+  );
 }
-.anel-carteira:before {
+.carteira-capa .composicao {
+  margin-top: 12px;
+  padding-top: 0;
+  border: 0;
+}
+.marca-cor {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.marca-cor::before {
   content: "";
+  width: 5px;
+  flex: none;
+  align-self: stretch;
+  min-height: 26px;
+  background: var(--cor-banco);
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px #ffffff40;
+}
+.selo-banco {
+  margin: 0 0 6px;
+  color: var(--texto);
+  font-weight: 710;
+  line-height: 1.25;
+  font-size: 0.87rem;
+}
+.selo-banco .marca.banco {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+.previa-banco .selo-banco {
+  margin: 8px 0 0;
+}
+.por-banco {
+  margin: 0 0 var(--gap);
+  container-type: inline-size;
+}
+.por-banco h2 {
+  font-size: 1.05rem;
+  margin-bottom: 12px;
+}
+.distribuicao {
+  display: grid;
+  align-items: center;
+  gap: 16px;
+}
+.anel-carteira {
+  position: relative;
+  width: min(164px, 55cqw);
+  justify-self: center;
+  aspect-ratio: 1;
+}
+.anel-carteira svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  stroke-linecap: butt;
+  stroke-width: 19;
+}
+.anel-carteira circle {
+  cursor: pointer;
+}
+.anel-carteira .atenuada {
+  opacity: 0.22;
+}
+.miolo {
   position: absolute;
-  inset: 9px;
-  background: #08594b;
-  border-radius: 50%;
-  z-index: -1;
+  inset: 19%;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  color: var(--suave);
+  font-size: 0.75rem;
+  text-align: center;
+  line-height: 1.2;
+}
+.miolo strong {
+  font-size: 1.7rem;
+  line-height: 1.05;
+  color: var(--texto);
+}
+.miolo b {
+  max-width: 95%;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.miolo .marca.banco {
+  width: 31px;
+  height: 31px;
+  border-radius: 9px;
+}
+.legenda-bancos {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.chave-banco {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 9px;
+  padding: 11px;
+  border-radius: 13px;
+  border: var(--borda);
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: #f8faf9;
+}
+.chave-banco[aria-pressed="true"] {
+  background: #edf9f4;
+  border-color: var(--verde);
+  box-shadow: inset 0 0 0 1px var(--verde);
+}
+.chave-banco .marca.banco {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 0.72rem;
+}
+.nome-legenda {
+  font-size: 0.87rem;
+  font-weight: 720;
+  line-height: 1.15;
+  letter-spacing: -0.2px;
+}
+.numeros-banco {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 4px;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  color: var(--suave);
+}
+.numeros-banco b {
+  font-size: 0.89rem;
+  color: var(--texto);
+  letter-spacing: -0.35px;
+}
+#dados-instituicao {
+  font-size: 0.79rem;
+  color: var(--suave);
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#dados-instituicao strong {
+  display: block;
+  margin-bottom: 5px;
+}
+.abertura-banco {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding-bottom: 6px;
+}
+.abertura-banco b {
+  display: block;
+  color: var(--texto);
+  font-size: 0.96rem;
+}
+.explica-saldos {
+  grid-column: 1/-1;
+}
+@container (min-width: 535px) {
+  .distribuicao:has(.anel-carteira) {
+    grid-template-columns: min(33%, 220px) minmax(0, 1fr);
+    gap: 28px;
+  }
+  .anel-carteira {
+    width: 100%;
+    max-width: 208px;
+  }
+  .miolo {
+    font-size: 0.88rem;
+  }
+  .miolo .marca.banco {
+    width: 36px;
+    height: 36px;
+  }
+}
+@container (max-width: 309px) {
+  .chave-banco {
+    padding: 8px;
+    gap: 7px;
+  }
+  .chave-banco .marca-cor {
+    gap: 5px;
+  }
+  .nome-legenda {
+    font-size: 0.81rem;
+  }
+  .numeros-banco b {
+    font-size: 0.83rem;
+  }
 }
 .composicao,
 .metricas-mes {
