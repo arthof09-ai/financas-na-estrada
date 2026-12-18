@@ -117,8 +117,11 @@ function seloTx(tx) {
 function arquivoTx(tx) {
   return reconhecerBanco(origemTx(tx).item).arquivo;
 }
-// Nome do produto sem o agregador. Sem sobra, a instituição identificada.
-function nomeProduto(c, investimento = false) {
+// Nome do cadastro (conta, cartão, investimento) sem o agregador. Sem sobra,
+// a instituição identificada. Não confundir com nomeProduto(), o produto
+// vendido (bolo de pote), em app.js: a revisão 10 usou o mesmo nome e a
+// declaração posterior escondia a outra (corrigido na revisão 10.5).
+function nomeCadastro(c, investimento = false) {
   return (
     semAgregador(c?.nome) ||
     reconhecerBanco(c || {}, investimento).nome ||

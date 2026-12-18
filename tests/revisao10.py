@@ -42,7 +42,13 @@ with sync_playwright() as pw:
         p.locator(seletor).first.tap()
         p.wait_for_function('!navegando && !agendado')
     print("Revisão 10 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===10.4")
+    assert ev("REVISAO_APP===11")
+    # Revisão 10.5: o nome do produto vendido não pode ser escondido pelo
+    # nome dos cadastros (as duas funções tinham o mesmo nome na revisão 10).
+    assert ev("nomeProduto()==='bolo de pote' && nomeProdutoTitulo()==='Bolo de pote' && nomeCadastro({nome:'MeuPluggy · 12345'})==='12345'")
+    ev("S.settings.produtoNome='brigadeiro'")
+    assert ev("nomeProduto()==='brigadeiro'")
+    ev("S.settings.produtoNome='bolo de pote'")
     def sem_agregador(onde="body"):
         texto=p.inner_text(onde)
         assert "pluggy" not in texto.lower(), texto
@@ -145,7 +151,7 @@ with sync_playwright() as pw:
     p.wait_for_function("perfilDemo===3 && S.contas.length===4 && !navegando && !agendado")
     assert ev("""S.contas.length===4 && S.contas.every(c=>c.banco==='MeuPluggy' && c.instituicaoPonte==='MeuPluggy') &&
       S.contas.map(c=>c.nome).join('|')==='Caixa · Poupança final 3605-0|Inter · Corrente final 4726-5|Itaú|Digio Uber Conta' &&
-      S.cartoes.length===3 && S.cartoes.every(c=>c.banco==='MeuPluggy' && c.instituicao==='' && c.ponteId) &&
+      S.cartoes.length===3 && [...S.contas,...S.cartoes].every(c=>c.banco==='MeuPluggy' && c.instituicaoPonte==='MeuPluggy' && !('instituicao' in c) && c.ponteId) &&
       S.cartoes.map(c=>[c.id,c.nome,c.final,c.vencDia].join('/')).join('|')===
         'carga0034/Caixa Visa Gold/4380/28|pluggy-cartoes-demo-inter/Inter MASTERCARD/6607/12|pluggy-cartoes-demo-itau/Itaú MASTERCARD/4668/10' && !S.investimentos.length""")
     toque('.barra-baixo [data-go="hoje"]')

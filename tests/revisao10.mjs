@@ -100,6 +100,7 @@ function criarSb(registros, tx) {
           return { data: { user_id: f.user_id } };
         },
         upsert(linhas, opts) {
+          if (t === "compras_cartao") return { select: () => ({ data: linhas }) };
           assert.equal(t, "transacoes_banco");
           assert.equal(opts.ignoreDuplicates, true);
           const novos = linhas.filter((l) => !tx.has(l.id));
@@ -110,6 +111,7 @@ function criarSb(registros, tx) {
           return { data: ids.map((id) => tx.get(id)).filter((l) => l && l.user_id === f.user_id && l.estado === f.estado) };
         },
         then(ok) {
+          if (t === "compras_cartao") return ok({ data: [], error: null });
           assert.equal(t, "transacoes_banco");
           if (campos) {
             const l = tx.get(f.id);

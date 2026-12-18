@@ -283,7 +283,7 @@ async function iniciar() {
   $$(".brand").forEach(
     (el) =>
       (el.innerHTML =
-        '<img src="icon-192-f40r6.png" class="logo" alt="" width="42" height="42"><span>Finanças<br><em>na Estrada</em></span>'),
+        '<img src="icon-192-f40r6.png" class="logo" alt="" width="42" height="42"><span>Finanças<br>na <em>Estrada</em></span>'),
   );
   if ("serviceWorker" in navigator)
     navigator.serviceWorker

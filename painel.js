@@ -432,6 +432,7 @@ const secoes = {
   lancamentos: ["Lançamentos", "receipt-text", renderLancamentos],
   calendario: ["Calendário", "calendar-days", renderCalendario],
   contas: ["Contas", "wallet", renderContas],
+  gastos: ["Gastos", "credit-card", renderGastos],
   metas: ["Metas", "target", renderMetas],
   recordes: ["Recordes", "trophy", renderMetas],
   perfil: ["Perfil", "user-round", renderPerfil],

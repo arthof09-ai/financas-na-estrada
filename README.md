@@ -1,6 +1,8 @@
-# Finanças na Estrada · Build 40 · Revisão 10 para avaliação
+# Finanças na Estrada · Build 40 · Revisão 11 para avaliação
 
 O repositório de trabalho é `financas-na-estrada-novo`. A versão em uso pelos motoristas continua no endereço oficial. Esta proposta parte do commit `75d602b`, build 39. Veja a [rodada 3 e o relatório de auditoria](RODADA-3.md), as [correções da revisão 2](CORRECOES-B40.md) e o [diagnóstico original](DIAGNOSTICO.md).
+
+Na [revisão 11](RELATORIO-REVISAO-11.md), gestão de gastos dos cartões: tocar no cartão abre a fatura item a item, com histórico guardado, categorias corrigíveis por estabelecimento, gestão por cartão e geral, e escolha dos cartões que entram na gestão. Exige aplicar `supabase/revisao11-compras.sql` antes de implantar a função. [Saída dos testes](TESTES-REVISAO-11.txt).
 
 Na [revisão 10](RELATORIO-REVISAO-10.md), correção urgente do item 19: o nome da ferramenta de conexão (Meu Pluggy) deixa de ser tratado como banco no aplicativo e na ponte. Cada conta volta a mostrar a logo e a fatia da sua instituição. [Saída dos testes](TESTES-REVISAO-10.txt).
 

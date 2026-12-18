@@ -102,9 +102,21 @@ O quadro da tela Hoje que se chamava "De onde veio" agora se chama **Diária**. 
 - Mantidos, por não nomearem esse quadro: "De onde veio este dinheiro?" (pergunta ao classificar um Pix), "De onde veio no mês" (subtítulo do Resumo do mês no Calendário) e "dizer de onde veio" (ajuda do Pix). Os relatórios antigos também ficam como estão, porque são histórico.
 - `tests/revisao7.py` passou a exigir "Diária" no título e a ausência de "De onde veio". Versão 40 · revisão 10.3, cache `40.10.3`.
 
+## Revisão 10.5 · correção de um defeito da revisão 10 (nome do produto)
+
+**Defeito (VERIFICADO).** A revisão 10 criou em `carteira.js` a função `nomeProduto(c)`, que dá o nome de contas e cartões sem o agregador. Já existia em `app.js` uma `nomeProduto()`, que dá o nome do produto vendido ("bolo de pote" ou o nome que o utilizador escolheu). Os scripts partilham um escopo, e a declaração de baixo escondia a de cima. No aplicativo da revisão 10.4, `nomeProduto()` devolvia "Sem nome".
+
+**Efeito.** Os rótulos do produto mostravam "Sem nome": "Vendi um …", "Vendas de … a aguardar o Pix", "O Pix do … caiu?", "Livre do … no mês/ano", "Diária de …" e o casamento de venda com Pix. Valores, lançamentos e contas não foram afetados.
+
+**Correção.**
+- A função dos cadastros passou a chamar-se `nomeCadastro(c)`, em todas as 9 chamadas. A `nomeProduto()` original não foi alterada.
+- O teste novo `tests/unicidade.mjs`, que abre a suíte, falha se dois scripts declararem o mesmo nome. Na revisão 10.4 ele aponta exatamente `nomeProduto`.
+- `tests/revisao10.py` confere `nomeProduto()`, também com um nome personalizado, e `nomeCadastro()`.
+- Versão 40 · revisão 10.5, cache `40.10.5`.
+
 ## Execução e escopo
 
 - `npm test` terminou com código 0: compilação, PWA, sincronização, banco local, ponte simulada, revisões 6 a 10 em fontes e minificado, e demonstração.
 - `deno check supabase/functions/puxar-banco/index.ts` terminou com código 0. Deno 2.9.9.
-- SHA-256 do `app.min.js` entregue e testado por HTTP (revisão 10.4): `d0d039b9d829769cd0a24ad8cc9258c8eae8f4df90ca9e4b537c4aa2c861a9e2`.
+- SHA-256 do `app.min.js` entregue e testado por HTTP (revisão 10.5): `90a2fbfaee6527b6246f0b1a8df1f3910a26db1954c8cdb7a268789d41004cfe`.
 - Nenhuma mudança de SQL. Sem implantação, sem alteração da `main` e sem acesso ao repositório oficial ou às contas reais.

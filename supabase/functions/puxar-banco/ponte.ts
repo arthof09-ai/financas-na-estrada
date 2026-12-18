@@ -9,6 +9,7 @@ import {
   type Carteira,
 } from "./carteira.ts";
 import { reconhecerBanco, semAgregador } from "../_shared/bancos.js";
+import { compraDaPluggy, guardarCompras, janelaCompras } from "./compras.ts";
 
 // REGRA DO DONO (30/11/2026): a diária vira às 04:00, não à meia-noite — quem trabalha
 // na pernoite (até às 2h/3h) ainda está na diária do dia anterior; o dia seguinte só
@@ -132,6 +133,7 @@ export async function puxar(
   let novas = 0,
     corrigidas = 0,
     rotulos = 0,
+    comprasGravadas = 0,
     enviados = 0;
   const porBanco: Record<string, number> = {};
   const erros: string[] = [];
@@ -205,19 +207,37 @@ export async function puxar(
           erro(e);
         }
       }
+      // Revisão 11: no cartão, a mesma consulta alimenta as compras item a
+      // item (janela maior); o extrato a confirmar continua com 45 dias.
+      const desdeCompras =
+        conta.type === "CREDIT"
+          ? await janelaCompras(sb, item.user_id, conta.id, agora)
+          : null;
+      const inicio =
+        desdeCompras && desdeCompras < desde ? desdeCompras : desde;
+      const compras: any[] = [];
       try {
         let after: string | null = null;
         const cursores = new Set<string>();
         do {
           const qs = new URLSearchParams({
             accountId: conta.id,
-            dateFrom: desde,
+            dateFrom: inicio,
           });
           if (after) qs.set("after", after);
           const pagina = await get("/v2/transactions?" + qs);
-          const movimentos = pagina.results
+          const daConta = pagina.results.filter(
+            (t: any) => t.id && (!t.accountId || t.accountId === conta.id),
+          );
+          if (desdeCompras)
+            for (const t of daConta) {
+              const c = compraDaPluggy(t, conta, item, conta.faturas ?? [], agora);
+              if (c) compras.push(c);
+            }
+          const movimentos = daConta
             .filter(
-              (t: any) => t.id && (!t.accountId || t.accountId === conta.id),
+              (t: any) =>
+                inicio === desde || String(t.date ?? "").slice(0, 10) >= desde,
             )
             .map((t: any) => ({
               id: t.id,
@@ -324,6 +344,13 @@ export async function puxar(
       } catch (e) {
         erro(e);
       }
+      // Compras recebidas são guardadas mesmo se a paginação falhar depois.
+      if (compras.length)
+        try {
+          comprasGravadas += await guardarCompras(sb, compras);
+        } catch (e) {
+          erro(e);
+        }
     }
     try {
       const { novos, locais } = await gravar(sb, item.user_id, (estado) => {
@@ -380,6 +407,7 @@ export async function puxar(
     novas,
     corrigidas,
     rotulos,
+    compras: comprasGravadas,
     porBanco,
     enviados,
     erros,

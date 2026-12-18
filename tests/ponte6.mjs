@@ -116,6 +116,7 @@ const registros = {
   atualizado_em: "versao-1",
 };
 const tx = new Map();
+const compras = new Map(); // revisão 11
 let conflito = true,
   fase = 0;
 const subs = ["ok", "temporario", "expirado"].map((endpoint) => ({
@@ -147,6 +148,10 @@ const sb = (globalThis.sb = {
         campos = v;
         return this;
       },
+      // Revisão 11: compras do cartão (insere ou atualiza, nunca apaga).
+      limit() {
+        return this;
+      },
       delete() {
         apagar = true;
         return this;
@@ -166,6 +171,12 @@ const sb = (globalThis.sb = {
         return { data: { user_id: DONO } };
       },
       upsert(linhas, opts) {
+        if (t === "compras_cartao") {
+          assert.equal(opts.onConflict, "id");
+          assert.equal(opts.ignoreDuplicates, undefined);
+          for (const l of linhas) compras.set(l.id, { ...compras.get(l.id), ...l });
+          return { select: () => ({ data: linhas }) };
+        }
         assert.equal(t, "transacoes_banco");
         assert.equal(opts.ignoreDuplicates, true);
         const dados = linhas.filter((l) => !tx.has(l.id));
@@ -179,6 +190,14 @@ const sb = (globalThis.sb = {
       },
       then(ok) {
         if (t === "ponte_itens") return ok({ data: itens });
+        if (t === "compras_cartao")
+          return ok({
+            data: [...compras.values()].filter(
+              (c) =>
+                c.user_id === filtros.user_id &&
+                c.account_id === filtros.account_id,
+            ),
+          });
         assert.equal(t, "inscricoes_push");
         assert.equal(filtros.user_id, DONO);
         if (apagar)

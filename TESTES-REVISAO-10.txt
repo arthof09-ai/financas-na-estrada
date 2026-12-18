@@ -1,9 +1,10 @@
 > test
-> npm run build && python tests/app.py && python tests/sync.py && python tests/sync.py --min && node tests/banco.mjs && node tests/ponte6.mjs && python tests/revisao6.py && python tests/revisao6.py --min && python tests/revisao7.py && python tests/revisao7.py --min && python tests/revisao8.py && python tests/revisao8.py --min && python tests/revisao9.py && python tests/revisao9.py --min && node tests/revisao10.mjs && python tests/revisao10.py && python tests/revisao10.py --min && python tests/demo.py
+> node tests/unicidade.mjs && npm run build && python tests/app.py && python tests/sync.py && python tests/sync.py --min && node tests/banco.mjs && node tests/ponte6.mjs && python tests/revisao6.py && python tests/revisao6.py --min && python tests/revisao7.py && python tests/revisao7.py --min && python tests/revisao8.py && python tests/revisao8.py --min && python tests/revisao9.py && python tests/revisao9.py --min && node tests/revisao10.mjs && python tests/revisao10.py && python tests/revisao10.py --min && python tests/demo.py
+OK · 275 declarações de topo, nenhum nome repetido entre os scripts
 > build
 > node build.mjs
 OK · SDK minificado servido localmente
-OK · HTTP app.min.js 164105 bytes · SHA256 d0d039b9d829769cd0a24ad8cc9258c8eae8f4df90ca9e4b537c4aa2c861a9e2
+OK · HTTP app.min.js 164208 bytes · SHA256 90a2fbfaee6527b6246f0b1a8df1f3910a26db1954c8cdb7a268789d41004cfe
 PWA instalado · ícones e abertura OK
 Fontes, lançamento conjunto, ajuste, banco, Pix e produto OK
 OK · marcas da conta, cartão e investimento disponíveis offline
@@ -12,7 +13,7 @@ OK · interrupção por saldo, meia-noite, defesa dos recordes e ações dos est
 OK · ajustes, catálogo, horas, mês híbrido e taxas da semana e do ano
 Planos, calendário, parcelas, PWA offline e isolamento dos perfis OK
 Fusão, conflito e exclusão OK
-Tempos de montagem em ms {'500': 6, '5000': 15, '20000': 20}
+Tempos de montagem em ms {'500': 2, '5000': 11, '20000': 23}
 Virada às 04h OK
 OK · sincronização com os fontes
 OK · normalização de três perfis legados e isolamento de registros inválidos
@@ -23,7 +24,7 @@ OK · cópia 40 corrompida, download, isolamento, base danificada e valores pt-B
 OK · calendário e chaves auxiliares inválidas, pendência de outra aba
 OK · dois aparelhos, mesmo Pix integral, divisão parcial, venda e lançamento independente
 OK · entrada do build 39, leitura e escrita recusadas, corrida, conflito e segunda conta
-OK · sincronização com app.min.js intacto · SHA256 d0d039b9d829769cd0a24ad8cc9258c8eae8f4df90ca9e4b537c4aa2c861a9e2
+OK · sincronização com app.min.js intacto · SHA256 90a2fbfaee6527b6246f0b1a8df1f3910a26db1954c8cdb7a268789d41004cfe
 OK · normalização de três perfis legados e isolamento de registros inválidos
 OK · RPC ausente, erro de permissão e retomada de confirmação
 OK · migração automática de lançamento pendente e lugar, sem compartilhamento
@@ -106,7 +107,7 @@ OK · extrato com instituição da conta ligada, COMPE preservado, Uber Conta e 
 OK · perfil de teste "Carteira real": escolhido por toque, forma exata de produção, 4 logos, 4 fatias e cores, sem agregador em Hoje, Contas, Extrato, Perfil e guia de conexão
 OK · campo que casa vence, nome manual mantido, emissor não decide, agregador nunca é instituição e 320 a 1400 px
 OK · demonstração isolada sem SDK no HTML, cache ou arquivos
-OK · HTTP app.min.js 163701 bytes · SHA256 901f3c54eef16f604dd4034c2a0e4511267f08217c14444c2a101c2f6dc25c02
+OK · HTTP app.min.js 163804 bytes · SHA256 c3a19e9e41cb17b060a55a5f6a0e31489103a84771cf885a8909c1fda5855207
 PWA instalado · ícones e abertura OK
 Fontes, lançamento conjunto, ajuste, banco, Pix e produto OK
 OK · marcas da conta, cartão e investimento disponíveis offline
@@ -115,5 +116,5 @@ OK · interrupção por saldo, meia-noite, defesa dos recordes e ações dos est
 OK · ajustes, catálogo, horas, mês híbrido e taxas da semana e do ano
 Planos, calendário, parcelas, PWA offline e isolamento dos perfis OK
 Fusão, conflito e exclusão OK
-Tempos de montagem em ms {'500': 4, '5000': 6, '20000': 14}
+Tempos de montagem em ms {'500': 8, '5000': 13, '20000': 28}
 Virada às 04h OK

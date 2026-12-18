@@ -850,19 +850,19 @@ function avisosVencimento() {
       out.push({
         nivel: "vermelho",
         acao,
-        html: `${seloBanco(c)}A fatura do <b>${esc(nomeProduto(c))}${c.final ? " final " + esc(c.final) : ""}</b> venceu dia ${dataCurta(v.due)} (${fmt(c.fatura)}).`,
+        html: `${seloBanco(c)}A fatura do <b>${esc(nomeCadastro(c))}${c.final ? " final " + esc(c.final) : ""}</b> venceu dia ${dataCurta(v.due)} (${fmt(c.fatura)}).`,
       });
     else if (v.estado === "hoje")
       out.push({
         nivel: "vermelho",
         acao,
-        html: `${seloBanco(c)}A fatura do <b>${esc(nomeProduto(c))}${c.final ? " final " + esc(c.final) : ""}</b> vence <b>HOJE</b> (${fmt(c.fatura)}).`,
+        html: `${seloBanco(c)}A fatura do <b>${esc(nomeCadastro(c))}${c.final ? " final " + esc(c.final) : ""}</b> vence <b>HOJE</b> (${fmt(c.fatura)}).`,
       });
     else if (v.estado === "perto")
       out.push({
         nivel: "amarelo",
         acao,
-        html: `${seloBanco(c)}A fatura do <b>${esc(nomeProduto(c))}${c.final ? " final " + esc(c.final) : ""}</b> vence em <b>${v.dias} dia${v.dias === 1 ? "" : "s"}</b> (${fmt(c.fatura)}).`,
+        html: `${seloBanco(c)}A fatura do <b>${esc(nomeCadastro(c))}${c.final ? " final " + esc(c.final) : ""}</b> vence em <b>${v.dias} dia${v.dias === 1 ? "" : "s"}</b> (${fmt(c.fatura)}).`,
       });
   }
   for (const c of S.compromissos) {
@@ -1436,6 +1436,7 @@ function acoesCobranca(c, v, cartao) {
   const tipo = cartao ? "cartao" : "comp";
   const semPagamento = cartao ? v.semCobranca : v.futura;
   return `<span class="acoes-cartao">
+    ${cartao ? `<button class="link" data-gastos-cartao="${esc(c.id)}">${ic("receipt-text", 15)} Ver gastos</button>` : ""}
     <button class="link" data-edit-${tipo}="${esc(c.id)}">${ic("pencil", 15)} Editar</button>
     ${v.pago || semPagamento ? "" : `<button class="btn peq" data-paga-${tipo}="${esc(c.id)}">${ic("circle-check", 16)} Marcar como ${!cartao && c.tipo === "receita" ? "recebido" : "paga"}</button>`}
   </span>`;
@@ -1448,7 +1449,7 @@ function cartaoCredito(c, hoje) {
     ["minimo", "Mínimo"],
   ].filter(([k]) => Number.isFinite(c[k]));
   return `<article class="cartao-banco">
-    <div class="plastico">
+    <div class="plastico" role="button" tabindex="0" data-gastos-cartao="${esc(c.id)}" aria-label="${esc(nomeCadastro(c))}: ver a fatura item a item e os gastos">
      ${cabecalhoBanco(c, "Cartão")}
      <div class="fatura"><span>Fatura</span><b>${fmt(c.fatura)}</b></div>
      <div class="situacao ${v.pago ? "paga" : v.estado}">${ic(v.pago ? "circle-check" : "calendar-days", 16)}<span>${textoVencimento(v)}${v.semCobranca && diaValido(c.vencimento) ? " · Vencimento " + dataCurta(c.vencimento) : ""}</span></div>
@@ -1521,6 +1522,7 @@ function renderContas() {
   <div class="coluna">
   <section class="grupo" id="carteira-cartoes">
     <h2>${ic("credit-card")} Cartões<button class="link acao" id="addCartao">+ Cartão</button></h2>
+    ${S.cartoes.length ? `<button type="button" class="linha pend" data-gastos-cartao="">${ic("chart-column")}<span>Gestão de gastos dos cartões</span>${ic("chevron-right")}</button>` : ""}
     ${S.cartoes.length ? S.cartoes.map((c) => cartaoCredito(c, hoje)).join("") : estadoInicial("credit-card", "Nenhum cartão", "Acompanhe a fatura e receba avisos antes do vencimento.", "Cadastrar cartão", 'data-acionar="addCartao"')}
   </section>
   <section class="grupo" id="carteira-fixas">
@@ -1536,6 +1538,17 @@ function renderContas() {
     (el) => (el.onclick = () => formConta(el.dataset.conta)),
   );
   $("#addCartao").onclick = () => formCartao(null);
+  // Revisão 11: tocar no cartão abre a fatura item a item e a gestão dele.
+  $$("[data-gastos-cartao]", el).forEach((b) => {
+    b.onclick = () => irParaGastos(b.dataset.gastosCartao);
+    if (!b.matches("button"))
+      b.onkeydown = (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          irParaGastos(b.dataset.gastosCartao);
+        }
+      };
+  });
   $$("[data-edit-cartao]").forEach(
     (b) => (b.onclick = () => formCartao(b.dataset.editCartao)),
   );
@@ -1578,7 +1591,7 @@ function botoesForm(idPrefixo, existe) {
 function formConta(id) {
   const c = id ? S.contas.find((x) => x.id === id) : { nome: "", saldo: 0 };
   abrirModal(`<h3>${id ? "Editar conta" : "Nova conta"}</h3>
-    <div class="campo"><label>Nome (ex.: Caixa · Poupança final 3605-0)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome ? nomeProduto(c) : "")}"></div>
+    <div class="campo"><label>Nome (ex.: Caixa · Poupança final 3605-0)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome ? nomeCadastro(c) : "")}"></div>
     ${campoBanco(c)}
     <div class="campo"><label>Saldo (R$)</label><input id="fSaldo" type="number" inputmode="decimal" step="0.01" value="${c.saldo ?? ""}"></div>
     ${botoesForm("f", !!id)}`);
@@ -1615,7 +1628,7 @@ function formConta(id) {
     $("#fApagar").onclick = () =>
       confirmar(
         "Apagar conta?",
-        `A conta "${nomeProduto(c)}" será apagada (o dinheiro lançado no dia a dia não muda).`,
+        `A conta "${nomeCadastro(c)}" será apagada (o dinheiro lançado no dia a dia não muda).`,
         "Apagar",
         () => {
           registarApagado(id);
@@ -1630,7 +1643,7 @@ function formCartao(id) {
     ? S.cartoes.find((x) => x.id === id)
     : { nome: "", final: "", vencDia: 10, fatura: 0 };
   abrirModal(`<h3>${id ? "Editar cartão" : "Novo cartão"}</h3>
-    <div class="campo"><label>Nome (ex.: Caixa Visa Gold)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome ? nomeProduto(c) : "")}"></div>
+    <div class="campo"><label>Nome (ex.: Caixa Visa Gold)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome ? nomeCadastro(c) : "")}"></div>
     ${campoBanco(c)}
     <div class="campo"><label>Final do cartão (4 números)</label><input id="fFinal" type="text" inputmode="numeric" maxlength="4" value="${esc(c.final)}"></div>
     <div class="campo"><label>Dia do vencimento da fatura</label><input id="fVenc" type="number" min="1" max="31" value="${c.vencDia}"></div>
@@ -1662,7 +1675,7 @@ function formCartao(id) {
     $("#fApagar").onclick = () =>
       confirmar(
         "Apagar cartão?",
-        `O cartão "${nomeProduto(c)}" será apagado.`,
+        `O cartão "${nomeCadastro(c)}" será apagado.`,
         "Apagar",
         () => {
           registarApagado(id);
@@ -1677,7 +1690,7 @@ function formInv(id) {
     ? S.investimentos.find((x) => x.id === id)
     : { nome: "", valor: 0 };
   abrirModal(`<h3>${id ? "Editar investimento" : "Novo investimento"}</h3>
-    <div class="campo"><label>Nome (ex.: CDB Inter)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome ? nomeProduto(c, true) : "")}"></div>
+    <div class="campo"><label>Nome (ex.: CDB Inter)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome ? nomeCadastro(c, true) : "")}"></div>
     ${campoBanco(c)}
     <div class="campo"><label>Valor (R$)</label><input id="fValor" type="number" inputmode="decimal" step="0.01" value="${c.valor ?? ""}"></div>
     ${botoesForm("f", !!id)}`);
@@ -1715,7 +1728,7 @@ function formInv(id) {
     $("#fApagar").onclick = () =>
       confirmar(
         "Apagar investimento?",
-        `"${nomeProduto(c, true)}" será apagado.`,
+        `"${nomeCadastro(c, true)}" será apagado.`,
         "Apagar",
         () => {
           registarApagado(id);
@@ -2825,7 +2838,7 @@ let sb = null,
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
 const BUILD_APP = 40,
-  REVISAO_APP = 10.4;
+  REVISAO_APP = 11;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), {
