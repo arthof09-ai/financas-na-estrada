@@ -49,7 +49,7 @@ with sync_playwright() as pw:
         ev("s=>irPara(s)", sec)
         p.wait_for_function('() => (!navegando && !agendado)')
     print("Revisão 14 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===15.2")
+    assert ev("REVISAO_APP===16")
     # V5 · CSP e referrer presentes; nenhuma violação em todas as telas e perfis.
     meta=ev("$('meta[http-equiv=\"Content-Security-Policy\"]')?.content||''")
     for d in ["default-src 'self'","script-src 'self'","object-src 'none'","base-uri 'none'","connect-src 'self' https://jlnsyyvrnnqwafrsyyob.supabase.co"]:

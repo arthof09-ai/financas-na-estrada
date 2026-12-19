@@ -2920,7 +2920,7 @@ let sb = null,
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
 const BUILD_APP = 40,
-  REVISAO_APP = 15.2;
+  REVISAO_APP = 16;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), {
@@ -3039,10 +3039,11 @@ async function autoConfirmarUberTeste() {
 // Revisão 15 · entrada com Apple. "auto": o botão aparece sozinho quando o
 // provedor "apple" estiver ligado no Supabase (a tela pergunta ao Auth).
 // false: nunca aparece. true: aparece sempre.
-// Revisão 15.2 (palavra do Mestre, 18/12/2026): true — o botão aparece já,
-// mesmo antes da ativação no painel; até lá, quem tocar nele cai na página
-// de erro do Supabase. Depois de ativar, pode voltar a "auto".
-const ENTRADA_APPLE = true;
+// Revisão 16 (palavra do Mestre, 18/12/2026): a ativação da Apple foi
+// abandonada (custo anual e segredo semestral). Volta a "auto": com o
+// provedor desligado no painel, o botão não aparece; o código fica, e o
+// botão volta sozinho se um dia o provedor for ligado.
+const ENTRADA_APPLE = "auto";
 async function appleLigada() {
   if (ENTRADA_APPLE !== "auto") return ENTRADA_APPLE === true;
   try {

@@ -1,0 +1,210 @@
+# Revisão 16 · saída dos testes (2026-12-18)
+
+## npm test (com PGHOST: inclui o teste SQL da revisão 14 num Postgres 19 real) · terminou com código 0
+
+> test
+> node tests/unicidade.mjs && npm run build && python tests/app.py && python tests/sync.py && python tests/sync.py --min && node tests/banco.mjs && node tests/ponte6.mjs && python tests/revisao6.py && python tests/revisao6.py --min && python tests/revisao7.py && python tests/revisao7.py --min && python tests/revisao8.py && python tests/revisao8.py --min && python tests/revisao9.py && python tests/revisao9.py --min && node tests/revisao10.mjs && python tests/revisao10.py && python tests/revisao10.py --min && node tests/revisao11.mjs && python tests/revisao11.py && python tests/revisao11.py --min && python tests/revisao12.py && python tests/revisao12.py --min && python tests/revisao13.py && python tests/revisao13.py --min && node tests/revisao14.mjs && node tests/revisao14-sql.mjs && python tests/revisao14.py && python tests/revisao14.py --min && python tests/revisao15.py && python tests/revisao15.py --min && node tests/revisao16.mjs && python tests/demo.py
+
+OK · 331 declarações de topo, nenhum nome repetido entre os scripts
+
+> build
+> node build.mjs
+
+OK · SDK minificado servido localmente
+OK · HTTP app.min.js 191417 bytes · SHA256 f3450f5c3f0d480df9757c0e2507d9a385a9373786c27e1b7de1e3ac287b14dd
+PWA instalado · ícones e abertura OK
+Fontes, lançamento conjunto, ajuste, banco, Pix e produto OK
+OK · marcas da conta, cartão e investimento disponíveis offline
+OK · dias acima de R$ 100 · 8,86 / 100 / 100,01 / soma acima / soma exata · meta, calendário, folga e 260 → 243 sintético
+OK · interrupção por saldo, meia-noite, defesa dos recordes e ações dos estados vazios
+OK · ajustes, catálogo, horas, mês híbrido e taxas da semana e do ano
+Planos, calendário, parcelas, PWA offline e isolamento dos perfis OK
+Fusão, conflito e exclusão OK
+Tempos de montagem em ms {'500': 4, '5000': 11, '20000': 18}
+Virada às 04h OK
+OK · sincronização com os fontes
+OK · normalização de três perfis legados e isolamento de registros inválidos
+OK · RPC ausente, erro de permissão e retomada de confirmação
+OK · migração automática de lançamento pendente e lugar, sem compartilhamento
+OK · cópia ilegível preservada e migração sem sessão após identificar a conta
+OK · cópia 40 corrompida, download, isolamento, base danificada e valores pt-BR
+OK · calendário e chaves auxiliares inválidas, pendência de outra aba
+OK · dois aparelhos, mesmo Pix integral, divisão parcial, venda e lançamento independente
+OK · entrada do build 39, leitura e escrita recusadas, corrida, conflito e segunda conta
+OK · sincronização com app.min.js intacto · SHA256 f3450f5c3f0d480df9757c0e2507d9a385a9373786c27e1b7de1e3ac287b14dd
+OK · normalização de três perfis legados e isolamento de registros inválidos
+OK · RPC ausente, erro de permissão e retomada de confirmação
+OK · migração automática de lançamento pendente e lugar, sem compartilhamento
+OK · cópia ilegível preservada e migração sem sessão após identificar a conta
+OK · cópia 40 corrompida, download, isolamento, base danificada e valores pt-BR
+OK · calendário e chaves auxiliares inválidas, pendência de outra aba
+OK · dois aparelhos, mesmo Pix integral, divisão parcial, venda e lançamento independente
+OK · entrada do build 39, leitura e escrita recusadas, corrida, conflito e segunda conta
+OK · remoções dos mapas, chaves antigas e ajuste sem ganho no dia
+OK · RLS, confirmação repetida, data, guardião, fonte e resumo restrito
+OK · 8 jornadas em dono_resumo e dono_resumo_v40 · corte estrito, gastos, ajustes e pendentes
+OK · conector Pluggy por item, identificação em três produtos, rejeição de outro item e preservação em falha
+OK · ponte isolada · quatro bancos, tipos e finais, paginação, falha parcial, CAS, fatura, investimentos e exclusões
+OK · H.Forte · só crédito efetivado, 04h, histórico, push por inscrição, expiração, nova tentativa e deduplicação
+OK · investimentos por instituição, vínculo único, legado e homônimos
+OK · produto e cartão homônimos na XP e Caixa, rótulo divergente e conector indisponível
+OK · o emissor no nome do produto não autoriza vínculo com o banco
+Revisão 6 · fontes
+OK · arte 02, ícones, calendário, voltar em camadas e retorno em um toque às 03:59:59 e 04:00
+OK · Pix à esquerda e selecionado nos dois formulários, Dinheiro, venda aguardando e confirmada
+OK · guias, aviso H.Forte persistente e reconhecimento sem conciliação
+OK · dia, semana e mês independentes, atrasos, folgas, ajuste, extra, fronteiras e fatura
+OK · histórico separado por perfil
+Revisão 6 · minificado
+OK · arte 02, ícones, calendário, voltar em camadas e retorno em um toque às 03:59:59 e 04:00
+OK · Pix à esquerda e selecionado nos dois formulários, Dinheiro, venda aguardando e confirmada
+OK · guias, aviso H.Forte persistente e reconhecimento sem conciliação
+OK · dia, semana e mês independentes, atrasos, folgas, ajuste, extra, fronteiras e fatura
+OK · histórico separado por perfil
+Revisão 7 · fontes
+OK · duas colunas com 4, 5 e 6 fontes mais Gastos, nomes longos e Gastos no fim em 6 larguras
+OK · menos lança gasto no dia exibido, altera saída e sobra, preserva ganhos
+OK · logos, origem explícita e legada, edição, persistência, banco conectado e limites
+OK · média na virada do mês, regra estrita em centavos, pendências, ajuste, gasto e divisor zero
+Revisão 7 · minificado
+OK · duas colunas com 4, 5 e 6 fontes mais Gastos, nomes longos e Gastos no fim em 6 larguras
+OK · menos lança gasto no dia exibido, altera saída e sobra, preserva ganhos
+OK · logos, origem explícita e legada, edição, persistência, banco conectado e limites
+OK · média na virada do mês, regra estrita em centavos, pendências, ajuste, gasto e divisor zero
+Revisão 8 · fontes
+OK · 3 rendas + Gastos em uma coluna, 4 rendas + Gastos em duas, nos dois sentidos
+OK · minimês sem dias soltos, subtotais, abrir/trocar/fechar semana, km, horas, Hoje, retorno e contadores
+OK · carteira, limites, mínimo zero, atalhos, inclusão, edição, pagamentos e títulos longos
+OK · 48 marcas locais, 32 grupos por clientes, COMPE, ISPB, conector, XP e Caixa com títulos trocados
+Revisão 8 · minificado
+OK · 3 rendas + Gastos em uma coluna, 4 rendas + Gastos em duas, nos dois sentidos
+OK · minimês sem dias soltos, subtotais, abrir/trocar/fechar semana, km, horas, Hoje, retorno e contadores
+OK · carteira, limites, mínimo zero, atalhos, inclusão, edição, pagamentos e títulos longos
+OK · 48 marcas locais, 32 grupos por clientes, COMPE, ISPB, conector, XP e Caixa com títulos trocados
+Revisão 9 · fontes
+OK · 48 marcas, 1.128 pares, distância mínima em OKLab 0.063 e quatro duplas com luminosidade distinta
+OK · contas + aplicações, ponte, códigos, aliases, totais, proporções, cartão fora do saldo, toque, teclado e estado intacto
+OK · cores estáveis ao reordenar, avisos, extrato, formulários, Perfil e largura de 320 a 1400 px
+OK · saldo negativo, zero, centavos, fração mínima, nome longo, HTML escapado, origem ausente, carteira vazia e 48 bancos juntos
+OK · 500 carteiras determinísticas, semente 90017, comparação independente em centavos
+OK · seleções sucessivas das 48 marcas a 320 px, centro, legenda, posição dos detalhes e fatia
+Revisão 9 · minificado
+OK · 48 marcas, 1.128 pares, distância mínima em OKLab 0.063 e quatro duplas com luminosidade distinta
+OK · contas + aplicações, ponte, códigos, aliases, totais, proporções, cartão fora do saldo, toque, teclado e estado intacto
+OK · cores estáveis ao reordenar, avisos, extrato, formulários, Perfil e largura de 320 a 1400 px
+OK · saldo negativo, zero, centavos, fração mínima, nome longo, HTML escapado, origem ausente, carteira vazia e 48 bancos juntos
+OK · 500 carteiras determinísticas, semente 90017, comparação independente em centavos
+OK · seleções sucessivas das 48 marcas a 320 px, centro, legenda, posição dos detalhes e fatia
+OK · forma real (banco=MeuPluggy, 4 nomes reais) · 30 puxadas · 2 formas × 5 conectores × 3 rodadas · bancos, logos, extrato, Uber Conta e valores intactos
+OK · saldo atualizado pela ponte com a instituição certa
+OK · lote com vários bancos separado por produto, custódia pela instituição e nada herdado do agregador
+OK · banco do item usado só quando o lote não traz outra instituição
+OK · conector indisponível sem reaproveitar rótulo inválido e nome antigo limpo
+OK · conta excluída preserva a instituição dos movimentos sem reaproveitar o agregador
+Revisão 10 · fontes
+OK · forma real: 4 logos, 4 fatias (Inter, Itaú, Caixa, Digio), totais e nenhum agregador em Contas
+OK · cartão, aviso de fatura e formulários de conta e cartão sem agregador, estado intacto
+OK · extrato com instituição da conta ligada, COMPE preservado, Uber Conta e movimento sem conta sem rótulo
+OK · perfil de teste "Carteira real": escolhido por toque, forma exata de produção, 4 logos, 4 fatias e cores, sem agregador em Hoje, Contas, Extrato, Perfil e guia de conexão
+OK · campo que casa vence, nome manual mantido, emissor não decide, agregador nunca é instituição e 320 a 1400 px
+Revisão 10 · minificado
+OK · forma real: 4 logos, 4 fatias (Inter, Itaú, Caixa, Digio), totais e nenhum agregador em Contas
+OK · cartão, aviso de fatura e formulários de conta e cartão sem agregador, estado intacto
+OK · extrato com instituição da conta ligada, COMPE preservado, Uber Conta e movimento sem conta sem rótulo
+OK · perfil de teste "Carteira real": escolhido por toque, forma exata de produção, 4 logos, 4 fatias e cores, sem agregador em Hoje, Contas, Extrato, Perfil e guia de conexão
+OK · campo que casa vence, nome manual mantido, emissor não decide, agregador nunca é instituição e 320 a 1400 px
+OK · compra da Pluggy na forma da tabela: sem hora, categoria vazia, parcela sem total, fatura e pagamento
+OK · ponte: histórico inteiro na primeira vez, 90 dias depois, atualiza sem duplicar e nunca apaga; extrato fica em 45 dias
+OK · sem a tabela no servidor, a ponte continua como na revisão 10, sem erro
+Revisão 11 · fontes
+OK · item 23: só Estrada em verde no cabeçalho
+OK · cartão manual: tocar abre a gestão dele, com a explicação; Editar e Marcar como paga continuam
+OK · cartão Inter: fatura item a item, hora só quando o banco dá, pendente não duplica, categoria vazia categorizada, pagamento fora dos gastos
+OK · parcelas: 1/3, 2/3 e 3/3 nos meses delas; parcela sem total no mês dela
+OK · gestão geral sem o cartão da Caixa; incluir e excluir reversível, sem apagar; assinaturas e gastos que se repetem
+OK · correção da categoria por estabelecimento vale para as compras guardadas e as próximas, e volta à automática
+OK · estado intacto fora das definições da gestão, sem rolagem lateral de 320 a 1400 px
+Revisão 11 · minificado
+OK · item 23: só Estrada em verde no cabeçalho
+OK · cartão manual: tocar abre a gestão dele, com a explicação; Editar e Marcar como paga continuam
+OK · cartão Inter: fatura item a item, hora só quando o banco dá, pendente não duplica, categoria vazia categorizada, pagamento fora dos gastos
+OK · parcelas: 1/3, 2/3 e 3/3 nos meses delas; parcela sem total no mês dela
+OK · gestão geral sem o cartão da Caixa; incluir e excluir reversível, sem apagar; assinaturas e gastos que se repetem
+OK · correção da categoria por estabelecimento vale para as compras guardadas e as próximas, e volta à automática
+OK · estado intacto fora das definições da gestão, sem rolagem lateral de 320 a 1400 px
+Revisão 12.1 · fontes
+OK · cara do cartão: fatura do mês, vencimento, situação e (12.1) limite e disponível em linha secundária; sem limite, sem linha
+OK · detalhes: fatura do mês, disponível que já desconta as parcelas futuras, comprometido (Inter 1.948,07; Caixa 5.245,02; Itaú = fatura), mínimo zero e cartão manual
+OK · aberto continua aberto, ações e toque para a gestão intactos, estado igual, 320 a 1400 px
+Revisão 12.1 · minificado
+OK · cara do cartão: fatura do mês, vencimento, situação e (12.1) limite e disponível em linha secundária; sem limite, sem linha
+OK · detalhes: fatura do mês, disponível que já desconta as parcelas futuras, comprometido (Inter 1.948,07; Caixa 5.245,02; Itaú = fatura), mínimo zero e cartão manual
+OK · aberto continua aberto, ações e toque para a gestão intactos, estado igual, 320 a 1400 px
+Revisão 13 · fontes
+OK · Pagar no banco: Caixa, Inter, Itaú e Digio levam ao banco certo (app no Android, site no computador); Nubank, só agregador e manual sem botão
+OK · no Android abre o aplicativo (sem nova aba); botão também na gestão do cartão; ações e estado intactos; 320 a 1400 px
+Revisão 13 · minificado
+OK · Pagar no banco: Caixa, Inter, Itaú e Digio levam ao banco certo (app no Android, site no computador); Nubank, só agregador e manual sem botão
+OK · no Android abre o aplicativo (sem nova aba); botão também na gestão do cartão; ações e estado intactos; 320 a 1400 px
+OK · V6/V7: Bearer em tempo constante nas duas funções, chave vazia nunca autoriza, teste-push fora do repositório
+OK · Parte 2: push só para serviços conhecidos (sem SSRF), estado malformado não derruba os avisos
+OK · V2: sem itens reais no SQL versionado
+OK · V9: a notificação abre só endereços dentro do scope do aplicativo
+OK · V1 · e-mail do dono numa conta que não é a dele não lê o relatório de todos
+OK · V1 · a conta do dono (UUID) continua a ler o relatório
+OK · V1 · fonte empresa (H.Forte) na confirmação só para o UUID do dono
+OK · V3 · valor não numérico no estado de um utilizador não derruba o relatório do dono
+OK · V3 · estado com forma inválida é recusado na escrita (lista virou objeto, estado não-objeto)
+OK · V8 · o utilizador não altera valor, data nem descrição do movimento
+OK · V8 · ignorar e confirmar (RPC e caminho antigo) continuam a funcionar, uma vez só
+OK · V8 · movimento já processado não volta a pendente nem troca de lançamento
+OK · Privilégios · anon não lê nem escreve nenhuma tabela nem chama nenhuma RPC
+OK · Privilégios · authenticated não lê ponte_itens, não apaga estado e não faz TRUNCATE
+OK · Privilégios · cada um continua a ler e gravar só o que é seu
+OK · Parte 2 · push só para serviços conhecidos; identificador do lançamento limitado
+OK · SQL da revisão 14: V1, V3, V8 e privilégios
+Revisão 14 · fontes
+OK · V5: CSP restritiva e no-referrer; nenhuma violação em todas as telas dos perfis Completo e Carteira real; script em linha bloqueado
+OK · V5: enquadrado por outro site, o aplicativo não se mostra (clickjacking)
+OK · V4: segredo antigo apagado do aparelho, fora do DOM; só o Client ID fica
+OK · escape: carga de XSS em nomes, bancos, notas, fontes, descrições e lojas da ponte, extrato e chips não cria elemento em 9 telas, gestão de cada cartão, modais e formulários
+Revisão 14 · minificado
+OK · V5: CSP restritiva e no-referrer; nenhuma violação em todas as telas dos perfis Completo e Carteira real; script em linha bloqueado
+OK · V5: enquadrado por outro site, o aplicativo não se mostra (clickjacking)
+OK · V4: segredo antigo apagado do aparelho, fora do DOM; só o Client ID fica
+OK · escape: carga de XSS em nomes, bancos, notas, fontes, descrições e lojas da ponte, extrato e chips não cria elemento em 9 telas, gestão de cada cartão, modais e formulários
+Revisão 16 · entrada · fontes
+OK · entrada: Google chama o provedor google com retorno ao aplicativo; erro aparece e some; Apple escondida com o provedor desligado e rodapé só com o Google; marca do cabeçalho; sem violação de CSP
+OK · provedor ligado: o botão da Apple volta sozinho, abaixo do Google, chama o provedor apple com o mesmo erro; Auth sem resposta, escondido
+OK · modo forçado (15.2) preservado no código: visível sem consultar o Auth
+OK · sem internet: Google desligado com o aviso de sempre, Apple fora
+OK · demonstração: nenhuma tela de entrada, nenhuma consulta ao Auth
+OK · larguras de 320 a 1.440 px: sem rolagem lateral, botões de toque largos, duas colunas só acima de 800 px
+Revisão 16 · entrada · minificado
+OK · entrada: Google chama o provedor google com retorno ao aplicativo; erro aparece e some; Apple escondida com o provedor desligado e rodapé só com o Google; marca do cabeçalho; sem violação de CSP
+OK · provedor ligado: o botão da Apple volta sozinho, abaixo do Google, chama o provedor apple com o mesmo erro; Auth sem resposta, escondido
+OK · sem internet: Google desligado com o aviso de sempre, Apple fora
+OK · demonstração: nenhuma tela de entrada, nenhuma consulta ao Auth
+OK · larguras de 320 a 1.440 px: sem rolagem lateral, botões de toque largos, duas colunas só acima de 800 px
+OK · Bradesco: corrente e poupança com o mesmo número entram as duas, com identificadores e rótulos distintos, sem erro de ambiguidade
+OK · puxadas repetidas: continuam duas, sem duplicar; o saldo de cada uma segue a sua conta (a parcela do carro cai na certa)
+OK · estado de produção: a conta que faltava entra, a que já estava ganha o tipo no nome automático; nome do dono, notas e outras contas intactos
+OK · tipo repetido ou desconhecido: a ambiguidade continua a ser erro, sem desempate inventado
+OK · cadastro manual sem tipo não é escolhido às cegas; com o tipo, casa com a conta certa e mantém o nome
+OK · regressão: conta única e contas de números diferentes ficam exatamente como antes (nome, campos e sem tipo)
+OK · alteração da ponte confinada a supabase/functions/puxar-banco/carteira.ts
+OK · demonstração isolada sem SDK no HTML, cache ou arquivos
+OK · HTTP app.min.js 191013 bytes · SHA256 82eddea94dc0f76dc7516f5a5754a2bb544c3d1008846d6dfebe5249164c4fa1
+PWA instalado · ícones e abertura OK
+Fontes, lançamento conjunto, ajuste, banco, Pix e produto OK
+OK · marcas da conta, cartão e investimento disponíveis offline
+OK · dias acima de R$ 100 · 8,86 / 100 / 100,01 / soma acima / soma exata · meta, calendário, folga e 260 → 243 sintético
+OK · interrupção por saldo, meia-noite, defesa dos recordes e ações dos estados vazios
+OK · ajustes, catálogo, horas, mês híbrido e taxas da semana e do ano
+Planos, calendário, parcelas, PWA offline e isolamento dos perfis OK
+Fusão, conflito e exclusão OK
+Tempos de montagem em ms {'500': 7, '5000': 13, '20000': 18}
+Virada às 04h OK
+
+## Prova de que tests/revisao16.mjs falha antes da correção
+Com o carteira.ts da revisão 15.2: AssertionError no caso 1 (CHECKING_ACCOUNT,SAVINGS_ACCOUNT): sai "Bradesco · vínculo ambíguo em contas" e só uma conta entra no estado — o defeito medido em produção.

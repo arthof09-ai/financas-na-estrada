@@ -217,6 +217,37 @@ function aplicarGrupo(
       )
     : [];
 
+  // Revisão 16 (item 24) · contas gémeas: o mesmo número na mesma instituição
+  // com tipos diferentes (corrente × poupança, como no Bradesco). O tipo entra
+  // na chave de casamento. Tipo repetido continua a ser ambiguidade (erro).
+  const tipoConta = (sub: unknown) =>
+    sub === "CHECKING_ACCOUNT"
+      ? "corrente"
+      : sub === "SAVINGS_ACCOUNT"
+        ? "poupanca"
+        : null;
+  const rotuloTipo: Record<string, string> = {
+    corrente: "Corrente",
+    poupanca: "Poupança",
+  };
+  const tipoPorPonte = new Map(
+    contas.map((c) => ["pluggy-contas-" + c.id, tipoConta(c.subtype)]),
+  );
+  const tipoDe = (x: Linha) =>
+    x.tipoConta ?? (x.ponteId ? tipoPorPonte.get(x.ponteId) : null) ?? null;
+  const gemea = (c: Linha) => {
+    const n = digitos(c.number),
+      t = tipoConta(c.subtype);
+    if (!n || !t) return false;
+    const mesmos = contas.filter(
+      (o) => o !== c && o.id && brl(o.currencyCode) && digitos(o.number) === n,
+    );
+    return (
+      mesmos.length > 0 &&
+      mesmos.every((o) => tipoConta(o.subtype) && tipoConta(o.subtype) !== t)
+    );
+  };
+
   function atualizar(
     grupo: string,
     origem: Linha,
@@ -308,7 +339,7 @@ function aplicarGrupo(
       }
       const final = digitos(c.number).slice(-5);
       const principal = principais.includes(c);
-      const conhecidos = (estado.contas ?? []).filter(
+      const doBanco = (estado.contas ?? []).filter(
         (x: Linha) =>
           (!vinculo || x.id !== vinculo.id) &&
           mesmoBanco(x, banco) &&
@@ -318,6 +349,16 @@ function aplicarGrupo(
       const existe = estado.contas?.some(
         (x: Linha) => x.ponteId === "pluggy-contas-" + c.id,
       );
+      const tipo = gemea(c) ? tipoConta(c.subtype) : null;
+      // Gémea: só casa com um cadastro do mesmo tipo. Um cadastro sem tipo
+      // conhecido podia ser qualquer uma das duas: não se escolhe às cegas.
+      if (tipo && !existe && doBanco.some((x: Linha) => !tipoDe(x))) {
+        aviso("vínculo ambíguo em contas");
+        continue;
+      }
+      const conhecidos = tipo
+        ? doBanco.filter((x: Linha) => tipoDe(x) === tipo)
+        : doBanco;
       if (
         vinculo &&
         !existe &&
@@ -327,14 +368,30 @@ function aplicarGrupo(
         aviso("confira banco, tipo e final da conta");
         continue;
       }
+      const nomeAntigo = nomeBanco + (final ? " · " + final : "");
+      const nomeConta = tipo
+        ? nomeBanco + " · " + rotuloTipo[tipo] + (final ? " " + final : "")
+        : nomeAntigo;
       atualizar(
         "contas",
         c,
-        { saldo: reais(c.balance), ...(final ? { final } : {}) },
-        nomeBanco + (final ? " · " + final : ""),
+        {
+          saldo: reais(c.balance),
+          ...(final ? { final } : {}),
+          ...(tipo ? { tipoConta: tipo } : {}),
+        },
+        nomeConta,
         conhecidos,
         principal && principais.length === 1 ? vinculo?.id : undefined,
       );
+      // A gémea que já estava no estado com o nome automático antigo ganha o
+      // tipo no nome; um nome dado pelo dono fica como está.
+      if (tipo && banco) {
+        const r = (estado.contas ?? []).find(
+          (x: Linha) => x.ponteId === "pluggy-contas-" + c.id,
+        );
+        if (r && r.nome === nomeAntigo) r.nome = nomeConta;
+      }
     } else if (c.type === "CREDIT") {
       const final = digitos(c.number).slice(-4);
       const opcoes = (estado.cartoes ?? []).filter(
