@@ -960,33 +960,173 @@ input::-webkit-inner-spin-button {
 body:has(.aberto) {
   overflow: hidden;
 }
+/* Entrada (revisão 15): a porta no desenho das telas internas — a estrada
+   do herói ao fundo, o cartão branco com a marca do cabeçalho. */
 #telaLogin {
   position: fixed;
   inset: 0;
   z-index: 100;
+  overflow-y: auto;
   display: grid;
   place-items: center;
-  padding: 18px;
-  background: #073f39 url("assets/estrada.svg") right bottom/auto 100% no-repeat;
+  padding: clamp(18px, 4vw, 48px);
+  color: white;
+  background:
+    linear-gradient(90deg, #073f39 18%, #073f39d9 46%, #073f3926 100%),
+    linear-gradient(0deg, #073f39 0%, transparent 60%),
+    #073f39 url("assets/estrada-proposta.svg") right center/auto 100% no-repeat;
+}
+.login-palco {
+  width: min(100%, 1080px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  gap: clamp(28px, 6vw, 88px);
+  align-items: center;
+}
+.login-selo {
+  display: inline-block;
+  font-size: 0.86rem;
+  font-weight: 680;
+  color: #bff0da;
+  background: #ffffff14;
+  border: 1px solid #ffffff2b;
+  border-radius: 999px;
+  padding: 6px 12px;
+}
+.login-convite h1 {
+  font-size: clamp(2rem, 4.2vw, 3.3rem);
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  font-weight: 790;
+  margin: 18px 0 26px;
+  max-width: 13ch;
+}
+.login-promessas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+  font-size: 0.98rem;
+  font-weight: 500;
+  color: #d3efe2;
+  max-width: 46ch;
+}
+.login-promessas li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.login-promessas svg {
+  color: #75e1b6;
+  margin-top: 2px;
+}
+.login-promessas b {
+  display: block;
+  color: white;
+  font-weight: 760;
+  font-size: 1.08rem;
+  letter-spacing: -0.2px;
 }
 .login-caixa {
-  width: min(100%, 390px);
   background: var(--cartao);
+  color: var(--texto);
   border-radius: 22px;
   box-shadow: var(--flutuante);
-  text-align: center;
-  padding: 32px;
+  padding: clamp(24px, 3vw, 34px);
 }
 .login-caixa .brand {
-  justify-content: center;
-  text-align: left;
-  margin-bottom: 18px;
+  margin-bottom: 26px;
 }
-.login-caixa h1 {
+.login-caixa h2 {
+  font-size: 1.5rem;
+  letter-spacing: -0.6px;
+  font-weight: 780;
+}
+.login-texto {
+  color: var(--suave);
+  margin: 8px 0 22px;
+}
+.login-botoes {
+  display: grid;
+  gap: 10px;
+}
+.btn-entrar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: var(--raio);
+  font-size: 1rem;
+  font-weight: 700;
+}
+.btn-entrar.google {
+  background: white;
+  color: #1f1f1f;
+  border: 1px solid #747775;
+}
+.btn-entrar.apple {
+  background: black;
+  color: white;
+}
+.login-erro {
+  color: var(--vermelho);
+  font-size: 0.92rem;
+  font-weight: 600;
+  margin-top: 12px;
+}
+.login-erro:empty {
   display: none;
 }
-.login-caixa button {
-  margin: 22px auto 0;
+.login-rodape {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: var(--borda);
+  font-size: 0.85rem;
+  color: var(--suave);
+}
+@media (hover: hover) {
+  .btn-entrar.google:not(:disabled):hover {
+    background: #f2f6f4;
+  }
+  .btn-entrar.apple:not(:disabled):hover {
+    background: #2b2b2b;
+  }
+}
+@media (max-width: 800px) {
+  #telaLogin {
+    place-items: start center;
+    background:
+      linear-gradient(0deg, #073f39 38%, #073f39cc 62%, #073f3999 100%),
+      #073f39 url("assets/estrada-proposta.svg") right top/auto 62vh no-repeat;
+  }
+  .login-palco {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    max-width: 460px;
+    padding-top: 1vh;
+    gap: 22px;
+  }
+  .login-convite h1 {
+    font-size: clamp(1.7rem, 7.4vw, 2.1rem);
+    margin: 12px 0 16px;
+  }
+  .login-promessas {
+    font-size: 0.93rem;
+    gap: 10px;
+  }
+  .login-promessas b {
+    font-size: 1rem;
+  }
+  .login-caixa .brand {
+    margin-bottom: 18px;
+  }
+  .login-texto {
+    margin-bottom: 18px;
+  }
 }
 /* Mensagens */
 #toast {

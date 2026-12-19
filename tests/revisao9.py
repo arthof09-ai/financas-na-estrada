@@ -40,9 +40,9 @@ with sync_playwright() as pw:
     ev=p.evaluate
     def toque(seletor):
         p.locator(seletor).first.tap()
-        p.wait_for_function('!navegando && !agendado')
+        p.wait_for_function('() => (!navegando && !agendado)')
     print("Revisão 9 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===14")
+    assert ev("REVISAO_APP===15.2")
     paleta=ev("coresInstituicoes")
     assert len(paleta)==len(set(paleta.values()))==48
     assert ev("""marcasBancarias.every(([k,banco])=>{

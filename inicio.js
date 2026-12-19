@@ -309,6 +309,7 @@ async function iniciar() {
     if (!sb) {
       mostrarLogin();
       $("#btnLoginGoogle").disabled = true;
+      $("#btnLoginApple").disabled = true;
       $("#loginErro").textContent =
         "Reabra com internet para carregar o acesso.";
       return;

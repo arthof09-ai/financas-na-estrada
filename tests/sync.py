@@ -60,7 +60,7 @@ with sync_playwright() as p:
         print("OK · sincronização com app.min.js intacto · SHA256",sha256(body).hexdigest())
     else:
         print("OK · sincronização com os fontes")
-    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    page.wait_for_function("() => (ultimaSyncOk!==null)",timeout=4000)
     ev=page.evaluate
     ev(Path("tests/legado.js").read_text())
     print("OK · normalização de três perfis legados e isolamento de registros inválidos")
@@ -90,11 +90,11 @@ with sync_playwright() as p:
     assert ev("S.settings.diasPlanejados===20&&conflitos.length===1")
     ev("revisarConflito()")
     page.click('[data-resolver=local]')
-    page.wait_for_function("!pendente",timeout=3000)
+    page.wait_for_function("() => (!pendente)",timeout=3000)
     assert ev("registro.estado.lancamentos.find(l=>l.id==='a').valor===34")
     ev("localStorage.teste='b'")
     page.reload()
-    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    page.wait_for_function("() => (ultimaSyncOk!==null)",timeout=4000)
     assert ev("!S.lancamentos.length&&!S.settings.metaMes")
     ev("""()=>{
       localStorage.clear();
@@ -104,12 +104,12 @@ with sync_playwright() as p:
       localStorage.setItem("financas-lugar",JSON.stringify({secao:"calendario",dia:"2025-08-11",cal:{nivel:"mes",ano:"2025",mes:"2025-08"}}));
     }""")
     page.reload()
-    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    page.wait_for_function("() => (ultimaSyncOk!==null)",timeout=4000)
     assert ev("UI.secao==='calendario'&&UI.dia==='2025-08-11'&&UI.cal.mes==='2025-08'")
     assert ev("registro.estado.lancamentos.length===2&&somaDia('2025-08-11').entrou===30.15")
     ev("localStorage.teste='b'")
     page.reload()
-    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    page.wait_for_function("() => (ultimaSyncOk!==null)",timeout=4000)
     assert ev("!S.lancamentos.length&&UI.secao==='hoje'")
     ev(Path("tests/compat.js").read_text())
     print("OK · RPC ausente, erro de permissão e retomada de confirmação")
@@ -119,7 +119,7 @@ with sync_playwright() as p:
         localStorage.setItem(LEGADO, "{");
     }""")
     page.reload()
-    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    page.wait_for_function("() => (ultimaSyncOk!==null)",timeout=4000)
     assert ev("S.lancamentos.length===1 && !writes && localStorage.getItem(LEGADO)==='{' && !$('#avisoLegado').hidden")
     ev("""()=>{
         localStorage.clear();
@@ -128,11 +128,11 @@ with sync_playwright() as p:
         vincularLegado(null);
     }""")
     page.reload()
-    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    page.wait_for_function("() => (ultimaSyncOk!==null)",timeout=4000)
     assert ev("!S.lancamentos.length && !writes && !$('#avisoLegado').hidden")
     ev("localStorage.teste='a'")
     page.reload()
-    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    page.wait_for_function("() => (ultimaSyncOk!==null)",timeout=4000)
     assert ev("registro.estado.lancamentos.length===2 && writes===1 && $('#avisoLegado').hidden")
     print("OK · cópia ilegível preservada e migração sem sessão após identificar a conta")
     ev("""()=>{
@@ -140,18 +140,18 @@ with sync_playwright() as p:
        localStorage.setItem(CHAVE,"{corrompida");
     }""")
     page.reload()
-    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    page.wait_for_function("() => (ultimaSyncOk!==null)",timeout=4000)
     assert ev("!writes && S.lancamentos.length===1 && quarentenas().length===1 && !$('#recuperacao').hidden")
     with page.expect_download(timeout=4000) as arquivo:
         page.click("#recuperacao button")
     assert arquivo.value.path().read_text()=="{corrompida"
     ev("localStorage.teste='b'")
     page.reload()
-    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    page.wait_for_function("() => (ultimaSyncOk!==null)",timeout=4000)
     assert ev("$('#recuperacao').hidden && !quarentenas().length && !writes")
     ev("""()=>{localStorage.teste='a';localStorage.setItem(LEGADO+'.a',JSON.stringify({estado:[],pendente:true}))}""")
     page.reload()
-    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    page.wait_for_function("() => (ultimaSyncOk!==null)",timeout=4000)
     assert ev("!writes && quarentenas().length===2 && S.lancamentos[0].valor===8")
     ev("""()=>{
       const estado=structuredClone(S);
@@ -159,7 +159,7 @@ with sync_playwright() as p:
       localStorage.setItem(CHAVE,JSON.stringify({estado,pendente:true,base:"inválida"}));
     }""")
     page.reload()
-    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    page.wait_for_function("() => (ultimaSyncOk!==null)",timeout=4000)
     assert ev("writes===1 && quarentenas().length===3 && registro.estado.lancamentos.some(l=>l.id==='offline' && l.valor===1234.56)")
     assert ev("""numeroLegado('-1.234.567,80')===-1234567.8 && numeroLegado('1.234')===1.234 &&
          numeroLegado('12.34,56')===null && numeroLegado('1.234.567')===1234567""")
@@ -172,7 +172,7 @@ with sync_playwright() as p:
       limpando=true;
     }""")
     page.reload()
-    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    page.wait_for_function("() => (ultimaSyncOk!==null)",timeout=4000)
     assert ev("UI.secao==='perfil' && UI.cal.nivel==='anos' && localStorage.getItem(MARCA39)==='{' && !writes")
     ev("""async()=>{
        const novo=structuredClone(S);

@@ -44,12 +44,12 @@ with sync_playwright() as pw:
     ev=p.evaluate
     def toque(seletor):
         p.locator(seletor).first.tap()
-        p.wait_for_function('!navegando && !agendado')
+        p.wait_for_function('() => (!navegando && !agendado)')
     def ir(sec):
         ev("s=>irPara(s)", sec)
-        p.wait_for_function('!navegando && !agendado')
+        p.wait_for_function('() => (!navegando && !agendado)')
     print("Revisão 14 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===14")
+    assert ev("REVISAO_APP===15.2")
     # V5 · CSP e referrer presentes; nenhuma violação em todas as telas e perfis.
     meta=ev("$('meta[http-equiv=\"Content-Security-Policy\"]')?.content||''")
     for d in ["default-src 'self'","script-src 'self'","object-src 'none'","base-uri 'none'","connect-src 'self' https://jlnsyyvrnnqwafrsyyob.supabase.co"]:
@@ -59,7 +59,7 @@ with sync_playwright() as pw:
     for perfil in ["0","3"]:
         ev(f"localStorage.setItem('perfilDemo','{perfil}')")
         p.reload()
-        p.wait_for_function("!navegando && !agendado && !!$('.barra-baixo')")
+        p.wait_for_function("() => (!navegando && !agendado && !!$('.barra-baixo'))")
         for sec in ev("SECOES_ATIVAS"):
             ir(sec)
             p.wait_for_timeout(60)
@@ -87,7 +87,7 @@ with sync_playwright() as pw:
         print("   (o navegador deixou o aplicativo sair da moldura)")
     else:
         app=[f for f in moldura.frames if f.url.startswith(url)][0]
-        app.wait_for_function("document.readyState==='complete'")
+        app.wait_for_function("() => (document.readyState==='complete')")
         assert app.evaluate("getComputedStyle(document.documentElement).display")=="none"
     moldura.close()
     print("OK · V5: enquadrado por outro site, o aplicativo não se mostra (clickjacking)")

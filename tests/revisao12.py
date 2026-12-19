@@ -40,9 +40,9 @@ with sync_playwright() as pw:
     ev=p.evaluate
     def toque(seletor):
         p.locator(seletor).first.tap()
-        p.wait_for_function('!navegando && !agendado')
+        p.wait_for_function('() => (!navegando && !agendado)')
     print("Revisão 12.1 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===14")
+    assert ev("REVISAO_APP===15.2")
     # Forma real dos cartões do dono (números conferidos pela coordenação em
     # 17/12/2026) e os quatro casos pedidos: paga a aguardar ciclo, vencida,
     # mínimo zero e sem fatura; mais um cartão manual sem limites.
@@ -56,7 +56,7 @@ with sync_playwright() as pw:
       {id:'digio',nome:'Digio Visa',banco:'Digio',ponteId:'pluggy-cartoes-dg',final:'1111',fatura:0,limite:1000,limiteDisponivel:1000,atualizadoEm:'2026-12-17'},
       {id:'manual',nome:'Cartão da loja',banco:'',vencDia:5,fatura:120}];
       irPara('contas')""")
-    p.wait_for_function("!navegando && !agendado")
+    p.wait_for_function("() => (!navegando && !agendado)")
     antes=ev("JSON.stringify(S)")
     caras=ev("$$('.cartao-banco').map(a=>a.querySelector('.plastico').innerText)")
     assert len(caras)==5
@@ -107,7 +107,7 @@ with sync_playwright() as pw:
 
     # Abertos continuam abertos ao redesenhar; ações intactas.
     # O evento toggle chega depois do toque: esperar por ele antes de redesenhar.
-    p.wait_for_function("UI.cartoesAbertos && UI.cartoesAbertos.size===4")
+    p.wait_for_function("() => (UI.cartoesAbertos && UI.cartoesAbertos.size===4)")
     ev("render()")
     assert ev("$$('.detalhes-cartao').map(d=>d.open).join()")=="true,true,true,false,true"
     assert ev("$$('.cartao-banco .acoes-cartao').every(a=>a.innerText.includes('Ver gastos') && a.innerText.includes('Editar'))")
@@ -118,7 +118,7 @@ with sync_playwright() as pw:
     assert "R$ 1.948,07" in p.inner_text('#tela-gastos .detalhes-cartao').replace("\xa0"," ")
     assert antes==ev("JSON.stringify(S)")
     ev("irPara('contas')")
-    p.wait_for_function("!navegando && !agendado")
+    p.wait_for_function("() => (!navegando && !agendado)")
     for w in [320,390,1400]:
         p.set_viewport_size({"width":w,"height":820})
         assert ev("document.documentElement.scrollWidth<=innerWidth"), w

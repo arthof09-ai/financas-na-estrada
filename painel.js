@@ -500,7 +500,10 @@ function render() {
     hoje = hojeISO(),
     home = sec === "hoje";
   const nome =
-    sessao.user.user_metadata?.full_name || sessao.user.email.split("@")[0];
+    sessao.user.user_metadata?.full_name ||
+    // Revisão 15: uma conta Apple pode chegar sem e-mail; não pode quebrar.
+    (sessao.user.email || "").split("@")[0] ||
+    "Motorista";
   const pend =
     pagamentosEmpresa().length +
     avisosVencimento().length +

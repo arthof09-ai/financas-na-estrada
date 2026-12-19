@@ -71,17 +71,81 @@
       </main>
     </div>
     <div id="telaLogin" hidden>
-      <div class="login-caixa">
-        <div class="login-icone"><div class="brand"></div></div>
-        <h1>Finanças na Estrada</h1>
-        <p>
-          Entre com a sua conta Google para ver os seus dados. Cada pessoa vê só
-          os seus.
-        </p>
-        <button class="btn" id="btnLoginGoogle" type="button">
-          Entrar com Google
-        </button>
-        <p class="pequeno" id="loginErro"></p>
+      <div class="login-palco">
+        <section class="login-convite" aria-labelledby="loginTitulo">
+          <p class="login-selo">De graça, para quem trabalha na estrada</p>
+          <h1 id="loginTitulo">Seus ganhos da estrada, sempre no controle.</h1>
+          <ul class="login-promessas">
+            <li>
+              <svg
+                aria-hidden="true"
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+              >
+                <use href="assets/icons.svg#car-front" />
+              </svg>
+              <span
+                ><b>A diária do dia, por fonte.</b> Uber, 99, vendas e cada
+                renda extra, separadas e somadas na hora.</span
+              >
+            </li>
+            <li>
+              <svg
+                aria-hidden="true"
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+              >
+                <use href="assets/icons.svg#trophy" />
+              </svg>
+              <span
+                ><b>Histórico e totais sempre à mão.</b> Semana, mês e ano
+                fechados, e os seus recordes.</span
+              >
+            </li>
+            <li>
+              <svg
+                aria-hidden="true"
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+              >
+                <use href="assets/icons.svg#credit-card" />
+              </svg>
+              <span
+                ><b>Cartões sem susto.</b> Fatura, limite e vencimento de cada
+                cartão, com aviso antes de vencer.</span
+              >
+            </li>
+          </ul>
+        </section>
+        <section class="login-caixa" aria-labelledby="loginEntrar">
+          <div class="brand"></div>
+          <h2 id="loginEntrar">Entrar</h2>
+          <p class="login-texto">
+            Entre com a sua conta para ver os seus dados em qualquer aparelho.
+            Cada pessoa vê só os seus.
+          </p>
+          <div class="login-botoes">
+            <button class="btn-entrar google" id="btnLoginGoogle" type="button">
+              Entrar com Google
+            </button>
+            <button
+              class="btn-entrar apple"
+              id="btnLoginApple"
+              type="button"
+              hidden
+            >
+              Entrar com Apple
+            </button>
+          </div>
+          <p class="login-erro" id="loginErro" role="alert"></p>
+          <p class="login-rodape">
+            Os seus lançamentos ficam guardados na nuvem, ligados à sua conta
+            Google<span id="loginRodapeApple" hidden> ou Apple</span>.
+          </p>
+        </section>
       </div>
     </div>
 

@@ -40,9 +40,9 @@ with sync_playwright() as pw:
     ev=p.evaluate
     def toque(seletor):
         p.locator(seletor).first.tap()
-        p.wait_for_function('!navegando && !agendado')
+        p.wait_for_function('() => (!navegando && !agendado)')
     print("Revisão 13 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===14")
+    assert ev("REVISAO_APP===15.2")
     ANDROID="Mozilla/5.0 (Linux; Android 14; 23124RA7EO) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
     # Os cartões do dono na forma real (banco "MeuPluggy"), um banco fora da
     # lista conferida, um cartão só com o agregador e um manual sem instituição.
@@ -55,7 +55,7 @@ with sync_playwright() as pw:
       {id:'agregador',nome:'Cartão',banco:'MeuPluggy',instituicaoPonte:'MeuPluggy',ponteId:'pluggy-cartoes-zz',vencDia:3,fatura:10},
       {id:'manual',nome:'Cartão da loja',banco:'',vencDia:5,fatura:120}];
       irPara('contas')""")
-    p.wait_for_function("!navegando && !agendado")
+    p.wait_for_function("() => (!navegando && !agendado)")
     antes=ev("JSON.stringify(S)")
     esperado={"caixa":("br.gov.caixa.cartoes","https://www.caixa.gov.br/atendimento/aplicativos/app-cartoes/Paginas/default.aspx","Caixa"),
               "inter":("br.com.intermedium","https://inter.co/","Inter"),
@@ -88,7 +88,7 @@ with sync_playwright() as pw:
     toque('.plastico[data-gastos-cartao="inter"]')
     assert ev("!!$('#tela-gastos [data-pagar-banco=\"inter\"]')")
     ev("irPara('contas')")
-    p.wait_for_function("!navegando && !agendado")
+    p.wait_for_function("() => (!navegando && !agendado)")
     assert ev("$$('.cartao-banco .acoes-cartao').every(a=>a.innerText.includes('Ver gastos') && a.innerText.includes('Editar'))")
     assert antes==ev("JSON.stringify(S)")
     for w in [320,390,1400]:

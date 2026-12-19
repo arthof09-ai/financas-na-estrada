@@ -38,10 +38,10 @@ with sync_playwright() as pw:
     ev=p.evaluate
     def toque(seletor):
         p.locator(seletor).first.tap()
-        p.wait_for_function('!navegando && !agendado')
+        p.wait_for_function('() => (!navegando && !agendado)')
     def voltar(condicao):
         p.go_back()
-        p.wait_for_function(condicao)
+        p.wait_for_function("() => (" + condicao + ")")
     print("Revisão 6 ·", "minificado" if mini else "fontes")
     assert ev("UI.dia==='2026-12-16'&&!$('.voltar-hoje')")
     assert 'estrada-proposta.svg' in ev("getComputedStyle($('.hero')).backgroundImage")
@@ -119,7 +119,7 @@ with sync_playwright() as pw:
     ev("UI.dia='2025-11-21';irPara('hoje')")
     ev("irPara('perfil')")
     toque('[data-demo="2"]')
-    p.wait_for_function("perfilDemo===2&&!!$('.hero')")
+    p.wait_for_function("() => (perfilDemo===2&&!!$('.hero'))")
     voltar("UI.secao==='hoje'&&UI.dia===hojeISO()")
     assert ev('UI.dia===hojeISO()')
     assert not erros,erros

@@ -40,9 +40,9 @@ with sync_playwright() as pw:
     ev=p.evaluate
     def toque(seletor):
         p.locator(seletor).first.tap()
-        p.wait_for_function('!navegando && !agendado')
+        p.wait_for_function('() => (!navegando && !agendado)')
     print("Revisão 10 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===14")
+    assert ev("REVISAO_APP===15.2")
     # Revisão 10.5: o nome do produto vendido não pode ser escondido pelo
     # nome dos cadastros (as duas funções tinham o mesmo nome na revisão 10).
     assert ev("nomeProduto()==='bolo de pote' && nomeProdutoTitulo()==='Bolo de pote' && nomeCadastro({nome:'MeuPluggy · 12345'})==='12345'")
@@ -148,7 +148,7 @@ with sync_playwright() as pw:
     if mini and '--capturas' in sys.argv:
         p.screenshot(path="docs/revisao10/escolher-perfil.png")
     p.locator('[data-demo="3"]').tap()
-    p.wait_for_function("perfilDemo===3 && S.contas.length===4 && !navegando && !agendado")
+    p.wait_for_function("() => (perfilDemo===3 && S.contas.length===4 && !navegando && !agendado)")
     assert ev("""S.contas.length===4 && S.contas.every(c=>c.banco==='MeuPluggy' && c.instituicaoPonte==='MeuPluggy') &&
       S.contas.map(c=>c.nome).join('|')==='Caixa · Poupança final 3605-0|Inter · Corrente final 4726-5|Itaú|Digio Uber Conta' &&
       S.cartoes.length===3 && [...S.contas,...S.cartoes].every(c=>c.banco==='MeuPluggy' && c.instituicaoPonte==='MeuPluggy' && !('instituicao' in c) && c.ponteId) &&
@@ -190,7 +190,7 @@ with sync_playwright() as pw:
     # Perfil e guia "Conectar banco": o serviço de conexão nunca é nomeado,
     # nem nos trechos ocultos no modo de teste; o link continua no guia.
     ev("irPara('perfil')")
-    p.wait_for_function("!navegando && !agendado && !!$('#verTutorial')")
+    p.wait_for_function("() => (!navegando && !agendado && !!$('#verTutorial'))")
     assert "pluggy" not in ev("$('#tela-perfil').textContent").lower()
     toque('#verTutorial')
     for _ in range(6):
@@ -207,9 +207,9 @@ with sync_playwright() as pw:
     assert 'href="https://meu.pluggy.ai/"' in fonte
     # Os outros perfis continuam como estavam.
     ev("irPara('perfil')")
-    p.wait_for_function("!navegando && !agendado && !!$('[data-demo=\"0\"]')")
+    p.wait_for_function("() => (!navegando && !agendado && !!$('[data-demo=\"0\"]'))")
     p.locator('[data-demo="0"]').tap()
-    p.wait_for_function("perfilDemo===0 && S.contas.length===1 && !navegando && !agendado")
+    p.wait_for_function("() => (perfilDemo===0 && S.contas.length===1 && !navegando && !agendado)")
     assert ev("S.contas.length===1 && S.contas[0].banco==='Inter' && S.cartoes[0].nome==='Cartão principal' && S.investimentos[0].banco==='Caixa'")
     print("OK · perfil de teste \"Carteira real\": escolhido por toque, forma exata de produção, 4 logos, 4 fatias e cores, sem agregador em Hoje, Contas, Extrato, Perfil e guia de conexão")
     assert not erros, erros

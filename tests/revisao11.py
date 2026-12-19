@@ -40,13 +40,13 @@ with sync_playwright() as pw:
     ev=p.evaluate
     def toque(seletor):
         p.locator(seletor).first.tap()
-        p.wait_for_function('!navegando && !agendado')
+        p.wait_for_function('() => (!navegando && !agendado)')
     def texto(sel="#tela-gastos"):
         return p.inner_text(sel)
     def sem_agregador():
         assert "pluggy" not in p.inner_text("body").lower()
     print("Revisão 11 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===14")
+    assert ev("REVISAO_APP===15.2")
     # Item 23: só "Estrada" fica verde no nome ao lado da logo.
     assert ev("""$$('.brand > span').every(s=>s.innerHTML.replace(/\\s+/g,' ')==='Finanças<br>na <em>Estrada</em>') &&
       $$('.brand em').every(e=>e.textContent==='Estrada' && getComputedStyle(e).color!==getComputedStyle(e.parentElement).color)""")
@@ -64,13 +64,13 @@ with sync_playwright() as pw:
     # Perfil "Carteira real" com compras na forma real.
     ev("localStorage.setItem('perfilDemo','3')")
     p.reload()
-    p.wait_for_function("perfilDemo===3 && S.contas.length===4 && !navegando && !agendado")
+    p.wait_for_function("() => (perfilDemo===3 && S.contas.length===4 && !navegando && !agendado)")
     antes=ev("JSON.stringify({...S,settings:{...S.settings,categoriasLoja:undefined,foraDaGestao:undefined}})")
     ev("irPara('contas')")
-    p.wait_for_function("!navegando && !agendado")
+    p.wait_for_function("() => (!navegando && !agendado)")
     inter=ev("S.cartoes.find(c=>c.nome==='Inter MASTERCARD').id")
     toque(f'.plastico[data-gastos-cartao="{inter}"]')
-    p.wait_for_function("UI.secao==='gastos' && !!$('.lista-compras')")
+    p.wait_for_function("() => (UI.secao==='gastos' && !!$('.lista-compras'))")
     t=texto()
     assert "Inter MASTERCARD" in t and "Fatura item a item" in t and "Dezembro de 2026" in t
     assert ev("$('.resumo-gastos strong').textContent")==ev("fmt(645.05)"), ev("$('.resumo-gastos strong').textContent")

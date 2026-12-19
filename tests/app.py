@@ -148,7 +148,7 @@ with sync_playwright() as pw:
     page.context.set_offline(False)
     ev("irPara('perfil')")
     click('[data-demo="2"]')
-    page.wait_for_function("perfilDemo===2")
+    page.wait_for_function("() => (perfilDemo===2)")
     assert ev("fontesVisiveis()")==["uber"]
     ev(Path("tests/jornadas.js").read_text(),json.loads(Path("tests/jornadas.json").read_text()))
     print("OK · dias acima de R$ 100 · 8,86 / 100 / 100,01 / soma acima / soma exata · meta, calendário, folga e 260 → 243 sintético")
