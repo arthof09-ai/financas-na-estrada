@@ -1,0 +1,10 @@
+{
+  "_leia": "Histórico do logótipo. Ao trocar assets/marca.png, acrescente uma entrada com um sufixo NOVO e o sha256 novo, e troque ICONE_VERSAO e os nomes dos ficheiros do ícone: o Chrome só troca o ícone instalado quando o endereço do ícone muda.",
+  "historico": [
+    {
+      "sufixo": "f40r6",
+      "revisao": 6,
+      "marca_sha256": "d3573fcfcfe47d9f726d3fd0e3de2bd49924636f910de4d5c96f70b33f41e902"
+    }
+  ]
+}

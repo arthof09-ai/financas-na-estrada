@@ -1179,7 +1179,7 @@ function classificarPix(id) {
   abrirModal(`<h3>Classificar Pix de ${fmt(p.restante)}</h3>
     <p class="pequeno">${rotuloDia(p.data)} · ${esc(p.hora || "")}${p.nota ? " · " + esc(p.nota) : ""}<br>De onde veio este dinheiro?</p>
     <div class="grade-fontes">
-      ${catalogo()
+      ${fontesNovas()
         .map(
           (f) =>
             `<button class="fonte-btn" data-f="${f}">${esc(FONTES[f].nome)}</button>`,
@@ -1205,7 +1205,7 @@ function classificarPix(id) {
 function dividirPix(id) {
   const p = S.pix.find((x) => x.id === id);
   if (!p) return;
-  const linhas = catalogo()
+  const linhas = fontesNovas()
     .map(
       (f) => `
     <div class="campo"><label>${esc(FONTES[f].nome)} (R$)</label>
@@ -1311,20 +1311,24 @@ function editarLancamento(id) {
       l.fonte !== "gasto" &&
       l.fonte !== "ajuste" &&
       catalogo().includes(l.fonte)
-        ? `<div class="campo"><label>Fonte</label><select id="eFonte">${catalogo()
+        ? `<div class="campo"><label>Fonte</label><select id="eFonte">${opcoesFonte(
+            l.fonte,
+          )
             .map(
               (x) =>
-                `<option value="${x}" ${x === l.fonte ? "selected" : ""}>${esc(FONTES[x].nome)}</option>`,
+                `<option value="${x}" ${x === l.fonte ? "selected" : ""}>${esc(nomeOpcaoFonte(x))}</option>`,
             )
             .join("")}</select></div>`
         : ""
     }
     ${
       l.fonte === "ajuste"
-        ? `<div class="campo"><label>Tirar de onde?</label><select id="eDeFonte"><option value="">Não importa a fonte</option>${catalogo()
+        ? `<div class="campo"><label>Tirar de onde?</label><select id="eDeFonte"><option value="">Não importa a fonte</option>${opcoesFonte(
+            l.deFonte,
+          )
             .map(
               (x) =>
-                `<option value="${x}" ${x === l.deFonte ? "selected" : ""}>${esc(FONTES[x].nome)}</option>`,
+                `<option value="${x}" ${x === l.deFonte ? "selected" : ""}>${esc(nomeOpcaoFonte(x))}</option>`,
             )
             .join("")}</select></div>`
         : ""
@@ -2450,6 +2454,150 @@ function renderMetas() {
     };
 }
 /* ================= tela PERFIL ================= */
+// Revisão 17 (item 35) · ícone do aplicativo instalado. A web não tem API
+// para trocar o ícone da tela inicial: quem troca é o Chrome, ao abrir o
+// aplicativo (no máximo uma vez por dia), com o aplicativo fechado, o
+// telefone a carregar e no Wi-Fi, e às vezes com um aviso para o dono aceitar.
+// O aplicativo faz o que é executável (baixar manifesto e ícone novos,
+// conferir as condições, copiar o atalho que força a atualização) e conduz
+// até à confirmação do próprio dono, que é o único que vê a tela inicial.
+const ICONE_VERSAO = "f40r6"; // sufixo dos ficheiros; muda a cada logótipo novo
+const chaveIcone = () => CHAVE + ".icone";
+function estadoIcone() {
+  try {
+    const e = JSON.parse(localStorage.getItem(chaveIcone()) || "null");
+    return e && typeof e === "object" ? e : {};
+  } catch {
+    return {};
+  }
+}
+function gravarIcone(mudanca) {
+  try {
+    localStorage.setItem(
+      chaveIcone(),
+      JSON.stringify({ ...estadoIcone(), ...mudanca }),
+    );
+  } catch {}
+}
+const abertoPeloIcone = () =>
+  matchMedia("(display-mode: standalone)").matches ||
+  navigator.standalone === true;
+function iconePendente() {
+  const e = estadoIcone();
+  return e.pedido === ICONE_VERSAO && e.confirmado !== ICONE_VERSAO;
+}
+function textoEstadoIcone() {
+  const e = estadoIcone();
+  if (e.confirmado === ICONE_VERSAO)
+    return `Ícone novo confirmado por você em ${dataCurta(e.confirmadoEm)}. Nada mais a fazer.`;
+  if (iconePendente())
+    return `Atualização pedida em ${dataCurta(e.pedidoEm)}. Falta o Chrome trocar o ícone e você confirmar.`;
+  return "O ícone do celular ainda é o antigo? Toque em Atualizar o ícone agora: o aplicativo faz a parte dele e conduz o resto, sem desinstalar nada.";
+}
+async function condicoesIcone() {
+  let carregando = null,
+    wifi = null;
+  try {
+    if (navigator.getBattery)
+      carregando = (await navigator.getBattery()).charging;
+  } catch {}
+  const tipo = navigator.connection?.type;
+  if (tipo) wifi = tipo === "wifi" || tipo === "ethernet";
+  return { carregando, wifi, instalado: abertoPeloIcone() };
+}
+// Baixa de novo o manifesto e os ícones, sem cache, para dentro do cache do
+// service worker: é por ele que o Chrome lê o manifesto ao conferir o ícone.
+async function baixarIconeNovo() {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  try {
+    await reg?.update();
+  } catch {}
+  const resposta = await fetch("manifest.webmanifest", { cache: "reload" });
+  if (!resposta.ok) throw Error("manifesto");
+  const manifesto = await resposta.json();
+  const urls = [
+    "manifest.webmanifest",
+    ...manifesto.icons.map((i) => i.src),
+    "apple-touch-icon-" + ICONE_VERSAO + ".png",
+  ];
+  const prefixo = "financas-na-estrada:" + (reg?.scope || "");
+  const nomes = reg
+    ? (await caches.keys()).filter((k) => k.startsWith(prefixo))
+    : [];
+  for (const u of urls) {
+    const r = await fetch(u, { cache: "reload" });
+    if (!r.ok) throw Error(u);
+    for (const n of nomes)
+      await (
+        await caches.open(n)
+      ).put(new URL(u, location.href).href, r.clone());
+  }
+  return manifesto.icons.every((i) => i.src.includes(ICONE_VERSAO));
+}
+function linhaCondicao(ok, texto, dica) {
+  const simbolo =
+    ok === true ? "circle-check" : ok === false ? "x" : "circle-help";
+  return `<div class="linha condicao-icone" data-ok="${ok}"><span>${ic(simbolo, 18)} ${texto}${ok === true ? "" : `<br><span class="pequeno">${dica}</span>`}</span></div>`;
+}
+async function atualizarIcone() {
+  abrirModal(
+    `<h3>Atualizar o ícone</h3><p class="pequeno" role="status">A baixar o ícone novo…</p>`,
+  );
+  let baixado = false;
+  try {
+    baixado = await baixarIconeNovo();
+  } catch {}
+  const c = await condicoesIcone();
+  if (baixado) gravarIcone({ pedido: ICONE_VERSAO, pedidoEm: hojeISO() });
+  abrirModal(`<h3>Atualizar o ícone</h3>
+    <div class="flex"><img src="icon-192-${ICONE_VERSAO}.png" width="56" height="56" alt="Ícone atual" class="logo"><p class="pequeno">Este é o ícone atual do aplicativo. Quem troca o ícone da tela inicial é o Chrome; o aplicativo fez a parte dele e confere as condições:</p></div>
+    ${linhaCondicao(baixado, "Ícone novo baixado para este aparelho", "Sem internet agora. Tente de novo com internet.")}
+    ${linhaCondicao(c.instalado, "Aberto pelo ícone da tela inicial", "Abra o aplicativo pelo ícone da tela inicial e toque de novo aqui.")}
+    ${linhaCondicao(c.carregando, "Telefone a carregar", c.carregando === null ? "Este navegador não informa; ligue o carregador." : "Ligue o carregador: o Chrome só troca o ícone com o telefone a carregar.")}
+    ${linhaCondicao(c.wifi, "Ligado ao Wi-Fi", c.wifi === null ? "Este navegador não informa; ligue o Wi-Fi." : "Ligue o Wi-Fi: o Chrome só troca o ícone no Wi-Fi.")}
+    <p class="pequeno">Depois, feche o aplicativo e abra-o de novo pelo ícone. O Chrome confere o ícone no máximo uma vez por dia; se aparecer um aviso para aceitar o ícone novo, toque em Atualizar.</p>
+    <p class="pequeno"><b>Para forçar agora:</b> copie o endereço abaixo, cole no Chrome, procure Finanças na Estrada, toque em Update e abra o aplicativo de novo.</p>
+    <div class="modal-botoes"><button class="btn sec" id="copiarWebapks">Copiar about://webapks</button><button class="btn" id="fecharIcone">Pronto</button></div>`);
+  $("#copiarWebapks").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText("about://webapks");
+      toast("Endereço copiado. Cole na barra do Chrome.");
+    } catch {
+      toast("Escreva about://webapks na barra do Chrome.");
+    }
+  };
+  $("#fecharIcone").onclick = () => {
+    fecharModal();
+    if (UI.secao === "perfil") render();
+  };
+}
+function confirmarIcone(sim) {
+  if (sim)
+    gravarIcone({
+      pedido: ICONE_VERSAO,
+      confirmado: ICONE_VERSAO,
+      confirmadoEm: hojeISO(),
+    });
+  else gravarIcone({ perguntadoEm: hojeISO() });
+  fecharModal();
+  toast(
+    sim
+      ? "O seu ícone já é o novo."
+      : "Combinado. O aplicativo pergunta de novo amanhã.",
+  );
+  if (UI.secao === "perfil") render();
+}
+// Ao abrir pelo ícone, com um pedido em aberto, pergunta uma vez por dia.
+function perguntarIcone() {
+  const e = estadoIcone();
+  if (!abertoPeloIcone() || !iconePendente() || e.perguntadoEm === hojeISO())
+    return;
+  abrirModal(`<h3>O ícone já mudou?</h3>
+    <div class="flex"><img src="icon-192-${ICONE_VERSAO}.png" width="56" height="56" alt="Ícone novo" class="logo"><p>O ícone na tela inicial do seu telefone já é este?</p></div>
+    <div class="modal-botoes"><button class="btn sec" id="iconeAindaNao">Ainda não</button><button class="btn" id="iconeSim">Sim, é o novo</button></div>`);
+  $("#iconeSim").onclick = () => confirmarIcone(true);
+  $("#iconeAindaNao").onclick = () => confirmarIcone(false);
+}
 function guiaPerfil(tipo, passo = 0) {
   const banco = tipo === "banco";
   const etapas = banco
@@ -2477,20 +2625,20 @@ function guiaPerfil(tipo, passo = 0) {
       ]
     : [
         [
-          "Proteja seus dados",
-          "Com internet, abra o aplicativo e confira a sincronização no Perfil. Se houver alterações pendentes, aguarde o envio. Exporte um backup em Perfil → Seus dados. Não limpe os dados do navegador.",
+          "Toque em Atualizar o ícone agora",
+          "Com internet, abra o aplicativo pelo ícone da tela inicial e toque em Atualizar o ícone agora, aqui no Perfil. O aplicativo baixa o ícone novo e confere se o telefone está a carregar e no Wi-Fi, que são as condições do Chrome.",
         ],
         [
-          "Confira a atualização",
-          "Feche e abra o aplicativo com internet. Veja se o F novo aparece no Perfil abaixo de Ícone do aplicativo. O sistema pode levar algum tempo para renovar a imagem na tela inicial.",
+          "Deixe o Chrome trocar",
+          "Feche o aplicativo (tire-o dos recentes), deixe o telefone a carregar e no Wi-Fi e abra-o de novo pelo ícone. O Chrome confere o ícone no máximo uma vez por dia, ao abrir. Se ele mostrar um aviso para aceitar o ícone novo, toque em Atualizar.",
         ],
         [
-          "Renove o atalho",
-          "Se o ícone antigo continuar, abra o mesmo endereço no navegador. No Android, use o menu ⋮ e escolha Adicionar à tela inicial ou Instalar aplicativo. No iPhone, toque em Compartilhar e em Adicionar à Tela de Início.",
+          "Para forçar agora",
+          "Toque em Copiar about://webapks. No Chrome, cole na barra de endereço, procure Finanças na Estrada e toque em Update. Depois feche este aplicativo e abra-o de novo pelo ícone. Não é preciso desinstalar nada.",
         ],
         [
-          "Verifique antes de remover",
-          "Abra o novo ícone e confira a conta e os lançamentos. Remova só o atalho antigo. Se o sistema oferecer apenas desinstalar, guarde o backup e confirme a sincronização antes de reinstalar. Não exclua dados locais pendentes.",
+          "Confirme",
+          "Ao abrir pelo ícone, o aplicativo pergunta se o ícone da tela inicial já é o novo. Toque em Sim quando for, ou em Já vejo o ícone novo, aqui no Perfil. Os seus dados não são tocados em nenhum passo.",
         ],
       ];
   const [titulo, detalhe] = etapas[passo];
@@ -2524,10 +2672,14 @@ function renderPerfil() {
     <p class="pequeno">Identificador da sua conta no <b>serviço de conexão</b>, guardado <b>só neste aparelho</b>, para consulta. A ponte automática usa as credenciais configuradas no servidor; por segurança, o aplicativo não guarda nenhuma chave secreta.</p>
     <div class="campo"><label>Client ID</label><input id="pPluggyId" type="text" value="${esc(chavesLocais().pluggyId)}" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></div>
     <button class="btn" id="pSalvarPluggy">Salvar chaves</button></details></div>
-  <div class="grupo">
-    <h2><img src="icon-192-f40r6.png" width="40" height="40" alt="F com estrada" class="logo"> Ícone do aplicativo</h2>
-    <p class="pequeno">O ícone do celular ainda é o antigo? Confira como atualizar o atalho com segurança.</p>
-    <button class="btn sec" id="renovarIcone">Renovar o ícone ${ic("chevron-right", 17)}</button>
+  <div class="grupo" id="grupoIcone">
+    <h2><img src="icon-192-${ICONE_VERSAO}.png" width="40" height="40" alt="F com estrada" class="logo"> Ícone do aplicativo</h2>
+    <p class="pequeno" id="estadoIcone">${textoEstadoIcone()}</p>
+    <div class="flex" style="flex-wrap:wrap">
+      <button class="btn" id="atualizarIcone">Atualizar o ícone agora</button>
+      ${iconePendente() ? `<button class="btn sec" id="confirmarIcone">Já vejo o ícone novo</button>` : ""}
+      <button class="btn sec" id="renovarIcone">Ver o passo a passo ${ic("chevron-right", 17)}</button>
+    </div>
   </div>
   ${
     FASE2 && sessao
@@ -2564,6 +2716,9 @@ function renderPerfil() {
   previaBanco($("#pBancoBolo"));
   $("#verTutorial").onclick = () => guiaPerfil("banco");
   $("#renovarIcone").onclick = () => guiaPerfil("icone");
+  $("#atualizarIcone").onclick = atualizarIcone;
+  if ($("#confirmarIcone"))
+    $("#confirmarIcone").onclick = () => confirmarIcone(true);
   $("#pSalvarCfg").onclick = () => {
     if (!(+$("#pPrecoBolo").value > 0))
       return toast("Informe um preço maior que zero.");
@@ -2674,7 +2829,7 @@ function folhaValor(fonte) {
     ${ehGasto ? "" : `<div class="campo"><label>Como recebeu</label><div class="seg" id="vForma"><button type="button" data-forma="pix" class="sel">Pix</button><button type="button" data-forma="dinheiro">Dinheiro</button></div></div>`}
     ${
       fonte === "ajuste"
-        ? `<div class="campo"><label>Tirar de onde?</label><select id="vDeFonte"><option value="">Não importa a fonte (baixa só o total do dia)</option>${catalogo()
+        ? `<div class="campo"><label>Tirar de onde?</label><select id="vDeFonte"><option value="">Não importa a fonte (baixa só o total do dia)</option>${fontesNovas()
             .map((x) => `<option value="${x}">${esc(FONTES[x].nome)}</option>`)
             .join(
               "",
@@ -2920,7 +3075,7 @@ let sb = null,
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
 const BUILD_APP = 40,
-  REVISAO_APP = 16;
+  REVISAO_APP = 18.1;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), {
@@ -3081,6 +3236,15 @@ function entrarCom(provedor) {
 }
 function mostrarLogin() {
   $("#telaLogin").hidden = false;
+  // Revisão 18 (item 36): o "G" oficial do Google (ficheiro do pacote de
+  // marca do Google, sem alterações) aparece só depois de carregar; sem o
+  // ficheiro, o botão fica só com o texto, nunca com uma imagem quebrada.
+  const g = $("#btnLoginGoogle .marca-google");
+  if (g) {
+    const mostrar = () => (g.hidden = !(g.naturalWidth > 0));
+    g.addEventListener("load", mostrar);
+    if (g.complete) mostrar();
+  }
   $("#btnLoginGoogle").onclick = entrarCom("google");
   $("#btnLoginApple").onclick = entrarCom("apple");
   if (ENTRADA_APPLE === true) mostrarApple(true);
@@ -3320,6 +3484,30 @@ async function renderDev() {
   } catch (e) {
     el.innerHTML = `<div class="grupo"><h2>Desenvolvedor</h2><p class="pequeno">Não consegui carregar o resumo agora (sem rede?). Tente de novo daqui a pouco.</p></div>`;
   }
+  el.insertAdjacentHTML("beforeend", testeAtalhosBanco());
+}
+// Revisão 17 (item 34) · medir no telefone: para cada banco, o atalho da
+// revisão 13 (controle), o atalho novo e o endereço do banco sozinho. O dono
+// toca em cada um e diz onde abriu. Só links fixos da tabela, nada do usuário.
+function testeAtalhosBanco() {
+  const linha = (k, d) => {
+    const alvos = [
+      ["A", "revisão 13", intentRevisao13(d)],
+      ["B", "novo", intentAplicativo(d)],
+      ["C", "endereço do banco", d.dominio ? "https://" + d.dominio + "/" : ""],
+    ].filter(([, , href]) => href);
+    return `<div class="linha teste-atalho" data-teste-banco="${k}"><span><b>${esc(d.app)}</b><br><span class="pequeno">${esc(d.pacote)}${d.dominio ? " · " + esc(d.dominio) : " · sem domínio conferido"}</span></span><span class="flex">${alvos
+      .map(
+        ([letra, nome, href]) =>
+          `<a class="btn peq sec" data-atalho="${letra}" href="${esc(href)}" aria-label="${esc(d.app)}: atalho ${letra}, ${nome}">${letra}</a>`,
+      )
+      .join("")}</span></div>`;
+  };
+  return `<div class="grupo" id="testeAtalhos"><h2>${ic("landmark")} Teste do Pagar no banco</h2>
+    <p class="pequeno">No telefone, com os aplicativos dos bancos instalados, toque em cada letra e anote onde abriu (aplicativo ou site). A é o atalho da revisão 13, B é o atalho novo do botão, C é o endereço do banco sozinho.</p>
+    ${Object.entries(APPS_PAGAMENTO)
+      .map(([k, d]) => linha(k, d))
+      .join("")}</div>`;
 }
 
 /* ================= arranque ================= */

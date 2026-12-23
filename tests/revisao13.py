@@ -42,7 +42,7 @@ with sync_playwright() as pw:
         p.locator(seletor).first.tap()
         p.wait_for_function('() => (!navegando && !agendado)')
     print("Revisão 13 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===16")
+    assert ev("REVISAO_APP===18.1")
     ANDROID="Mozilla/5.0 (Linux; Android 14; 23124RA7EO) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
     # Os cartões do dono na forma real (banco "MeuPluggy"), um banco fora da
     # lista conferida, um cartão só com o agregador e um manual sem instituição.
@@ -71,8 +71,12 @@ with sync_playwright() as pw:
         # Android: o aplicativo do banco pelo pacote; sem ele, o site.
         d=ev("([id,ua])=>destinoPagamento(S.cartoes.find(c=>c.id===id),ua)",[cid,ANDROID])
         assert d["android"] and d["banco"]==banco, d
-        assert d["href"]==("intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package="
+        # Revisão 17 (item 34): o atalho da revisão 13 (MAIN/LAUNCHER) nunca
+        # resolvia no Chrome; agora é VIEW de um https do banco preso ao pacote.
+        host={"caixa":"www.caixa.gov.br","inter":"inter.co","itau":"www.itau.com.br","digio":"www.digio.com.br"}[cid]
+        assert d["href"]==("intent://"+host+"/#Intent;scheme=https;package="
                           +pacote+";S.browser_fallback_url="+ev("s=>encodeURIComponent(s)",site)+";end"), d["href"]
+        assert "LAUNCHER" not in d["href"] and "action=" not in d["href"]
     # Na dúvida, não mostrar: banco fora da lista, só o agregador ou sem instituição.
     for cid in ["nubank","agregador","manual"]:
         assert ev("id=>destinoPagamento(S.cartoes.find(c=>c.id===id))",cid)==None, cid
@@ -83,7 +87,7 @@ with sync_playwright() as pw:
     # O link é visível no Android (atributo do pacote, sem nova aba).
     ev(f"""(()=>{{const real=navigator.userAgent;Object.defineProperty(navigator,'userAgent',{{get:()=>{ANDROID!r},configurable:true}});render();}})()""")
     a=ev("[$('[data-pagar-banco=\"inter\"]').getAttribute('href'), $('[data-pagar-banco=\"inter\"]').target, $('[data-pagar-banco=\"inter\"]').getAttribute('aria-label')]")
-    assert a[0].startswith("intent://#Intent;") and "package=br.com.intermedium" in a[0] and a[1]=="" and a[2]=="Pagar no banco: abrir o aplicativo Inter", a
+    assert a[0].startswith("intent://inter.co/#Intent;scheme=https;") and "package=br.com.intermedium" in a[0] and a[1]=="" and a[2]=="Pagar no banco: abrir o aplicativo Inter", a
     # Também na gestão do cartão, e nada mais mudou.
     toque('.plastico[data-gastos-cartao="inter"]')
     assert ev("!!$('#tela-gastos [data-pagar-banco=\"inter\"]')")

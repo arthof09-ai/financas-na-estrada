@@ -994,12 +994,12 @@ async function limparAparelho() {
   } else await sairDaConta();
 }
 function fontesBanco() {
-  return [...catalogo(), "gasto"];
+  return [...fontesNovas(), "gasto"]; // revisão 18: sem a fonte legada Uber/99
 }
 function fontePadraoTx(tx) {
   let f = tx.fonte_sugerida;
   if (f === "uber99" && arquivoTx(tx) === "digio") return "uber";
-  if (catalogo().includes(f) || f === "gasto") return f;
+  if (fontesBanco().includes(f)) return f;
   return tx.tipo === "DEBIT" ? "gasto" : "outros";
 }
 // Só a ausência explícita da função autoriza o protocolo anterior.

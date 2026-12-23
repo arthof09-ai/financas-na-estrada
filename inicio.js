@@ -283,7 +283,9 @@ async function iniciar() {
   $$(".brand").forEach(
     (el) =>
       (el.innerHTML =
-        '<img src="icon-192-f40r6.png" class="logo" alt="" width="42" height="42"><span>Finanças<br>na <em>Estrada</em></span>'),
+        '<img src="icon-192-' +
+        ICONE_VERSAO +
+        '.png" class="logo" alt="" width="42" height="42"><span>Finanças<br>na <em>Estrada</em></span>'),
   );
   if ("serviceWorker" in navigator)
     navigator.serviceWorker
@@ -361,6 +363,10 @@ async function iniciar() {
     );
   };
   irPara(UI.secao);
+  // Revisão 17 (item 35): aberto pelo ícone com um pedido de troca em aberto.
+  setTimeout(() => {
+    if (!$("#modal.aberto")) perguntarIcone();
+  }, 1500);
   if (location.hash.startsWith("#setup="))
     confirmar(
       "Importar dados do link?",

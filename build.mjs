@@ -42,6 +42,7 @@ if (demo) {
       "estrada.svg",
       "estrada-proposta.svg",
       "icons.svg",
+      "google-g.svg",
       "LICENSE-dm-sans",
       "LICENSE-lucide-static",
       "LICENSE-supabase-js",

@@ -1063,10 +1063,32 @@ body:has(.aberto) {
   font-size: 1rem;
   font-weight: 700;
 }
+/* Revisão 18 (item 36): tema claro das diretrizes do botão "Sign in with
+   Google" — fundo #FFFFFF, contorno interno de 1px #747775, texto #1F1F1F,
+   10px entre o "G" e o texto, G sem mudar de tamanho nem de cor. */
 .btn-entrar.google {
   background: white;
   color: #1f1f1f;
   border: 1px solid #747775;
+  gap: 10px;
+  padding: 10px 12px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  box-shadow: 0 1px 2px #1f1f1f14;
+  transition:
+    background-color 0.16s,
+    box-shadow 0.16s;
+}
+.btn-entrar.google .marca-google {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.btn-entrar.google:focus-visible {
+  outline-offset: 3px;
+}
+.btn-entrar.google:active:not(:disabled) {
+  background: #e8ebe9;
 }
 .btn-entrar.apple {
   background: black;
@@ -1091,6 +1113,7 @@ body:has(.aberto) {
 @media (hover: hover) {
   .btn-entrar.google:not(:disabled):hover {
     background: #f2f6f4;
+    box-shadow: 0 1px 3px #1f1f1f29;
   }
   .btn-entrar.apple:not(:disabled):hover {
     background: #2b2b2b;

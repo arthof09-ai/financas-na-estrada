@@ -51,6 +51,23 @@ function catalogo() {
     ]),
   ].filter((f) => fonteValida(f) && (f !== "hforte" || souDono()));
 }
+// Revisão 18 (item 37) · fontes que se podem ESCOLHER para criar ou mudar
+// um lançamento. Uber/99 (uber99) é a fonte legada de antes da separação: só
+// existe nos lançamentos antigos e continua a ler-se no histórico e nos
+// recordes, mas não se oferece para lançamentos novos.
+function fontesNovas() {
+  return catalogo().filter((f) => f !== "uber99");
+}
+// Num lançamento antigo que já é Uber/99, o valor atual fica no seletor (para
+// guardar a edição não trocar a fonte às escondidas), marcado como legado.
+function opcoesFonte(atual) {
+  const lista = fontesNovas();
+  if (atual === "uber99" && catalogo().includes("uber99")) lista.push("uber99");
+  return lista;
+}
+function nomeOpcaoFonte(f) {
+  return FONTES[f].nome + (f === "uber99" ? " (antes da separação)" : "");
+}
 function fontesVisiveis() {
   return catalogo().filter(
     (f) =>

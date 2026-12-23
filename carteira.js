@@ -136,6 +136,11 @@ function nomeCadastro(c, investimento = false) {
 // pagamento é sempre no aplicativo do banco, com a senha do dono. Nenhum
 // atalho até a tela da fatura foi provado, por isso o botão abre o aplicativo
 // (tela inicial, depois da senha) e, sem ele, o site do banco.
+// Revisão 17 (item 34) · "dominio": endereço do banco que o próprio banco
+// liga ao aplicativo no seu /.well-known/assetlinks.json (Android App Links,
+// "handle_all_urls"), conferido em 19/12/2026: inter.co → br.com.intermedium,
+// www.itau.com.br → com.itau, www.digio.com.br → br.com.digio. A Caixa não
+// publica o ficheiro (erro 500 em www.caixa.gov.br): sem domínio conferido.
 const APPS_PAGAMENTO = {
   caixa: {
     pacote: "br.gov.caixa.cartoes",
@@ -146,25 +151,56 @@ const APPS_PAGAMENTO = {
     pacote: "br.com.intermedium",
     app: "Inter",
     site: "https://inter.co/",
+    dominio: "inter.co",
   },
-  itau: { pacote: "com.itau", app: "Itaú", site: "https://www.itau.com.br/" },
+  itau: {
+    pacote: "com.itau",
+    app: "Itaú",
+    site: "https://www.itau.com.br/",
+    dominio: "www.itau.com.br",
+  },
   digio: {
     pacote: "br.com.digio",
     app: "Digio",
     site: "https://www.digio.com.br/",
+    dominio: "www.digio.com.br",
   },
 };
+// O atalho da revisão 13 (fica para o teste de comparação no telefone). O
+// Chrome acrescenta a categoria BROWSABLE a todo intent vindo de uma página;
+// a atividade de arranque (MAIN/LAUNCHER) dos aplicativos não a declara, por
+// isso o intent nunca resolve e o Chrome segue sempre o browser_fallback_url.
+function intentRevisao13(d) {
+  return (
+    "intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=" +
+    d.pacote +
+    ";S.browser_fallback_url=" +
+    encodeURIComponent(d.site) +
+    ";end"
+  );
+}
+// Revisão 17: um intent que o Chrome aceita abrir — VIEW de um endereço
+// https do banco, preso ao pacote do banco (nenhum outro aplicativo pode
+// responder). Abre o aplicativo se ele trata esse endereço; senão, o site.
+function intentAplicativo(d) {
+  const host = d.dominio || new URL(d.site).host;
+  return (
+    "intent://" +
+    host +
+    "/#Intent;scheme=https;package=" +
+    d.pacote +
+    ";S.browser_fallback_url=" +
+    encodeURIComponent(d.site) +
+    ";end"
+  );
+}
 function destinoPagamento(c, ua = navigator.userAgent) {
   const marca = identidadeBanco(c || {});
   const destino = marca.arquivo && APPS_PAGAMENTO[marca.arquivo];
   if (!destino) return null;
-  // Android: abre o aplicativo pelo pacote; sem ele, o navegador cai no site.
+  // Android: abre o aplicativo do banco; sem ele, o navegador cai no site.
   const href = /Android/i.test(ua || "")
-    ? "intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=" +
-      destino.pacote +
-      ";S.browser_fallback_url=" +
-      encodeURIComponent(destino.site) +
-      ";end"
+    ? intentAplicativo(destino)
     : destino.site;
   return {
     ...destino,
