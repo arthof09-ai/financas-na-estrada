@@ -467,9 +467,12 @@ function navegarDia(dia) {
 }
 function irPara(secao) {
   if (!SECOES_ATIVAS.some((s) => s.id === secao)) return;
+  const trocou = UI.secao !== secao;
   UI.secao = secao;
   render();
   window.scrollTo(0, 0);
+  // Revisão 19: só ao mudar de tela. Mudar o dia ou o mês abre direto.
+  if (trocou) animarTroca();
 }
 function render() {
   avisarRecuperacao();
@@ -556,6 +559,7 @@ function render() {
   $("#avisos").onclick = () => {
     abrirModal(
       `<h3>Avisos</h3>${pendencias() || estadoInicial("circle-check", "Tudo em dia", "Os próximos vencimentos e Pix pendentes aparecem aqui.", "Ver contas", `data-go="contas"`)}`,
+      true,
     );
   };
   $$("section.tela").forEach((el) =>

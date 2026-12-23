@@ -42,7 +42,7 @@ with sync_playwright() as pw:
         p.locator(seletor).first.tap()
         p.wait_for_function('() => (!navegando && !agendado)')
     print("Revisão 13 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===18.1")
+    assert ev("REVISAO_APP===19")
     ANDROID="Mozilla/5.0 (Linux; Android 14; 23124RA7EO) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
     # Os cartões do dono na forma real (banco "MeuPluggy"), um banco fora da
     # lista conferida, um cartão só com o agregador e um manual sem instituição.

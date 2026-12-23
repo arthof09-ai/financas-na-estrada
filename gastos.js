@@ -681,7 +681,8 @@ function corrigirCategoria(id) {
   if (!c) return;
   const auto = categoriaAutomatica(c);
   const atual = c.categoria;
-  abrirModal(`<h3>Categoria de ${esc(c.nomeLoja)}</h3>
+  abrirModal(
+    `<h3>Categoria de ${esc(c.nomeLoja)}</h3>
     <p>Vale para todas as compras deste estabelecimento, as que já estão guardadas e as que vierem.</p>
     <div class="opcoes-cat">
       <button type="button" class="opcao-cat" data-cat="" aria-pressed="${!atual.sua}">Automática <small>(${esc(CATEGORIA[auto].nome)})</small></button>
@@ -690,7 +691,9 @@ function corrigirCategoria(id) {
           `<button type="button" class="opcao-cat" data-cat="${cid}" style="--cor-cat:${cor}" aria-pressed="${atual.sua && atual.id === cid}"><i></i>${esc(nome)}</button>`,
       ).join("")}
     </div>
-    <div class="modal-botoes"><button class="btn sec" id="catVoltar">Voltar</button></div>`);
+    <div class="modal-botoes"><button class="btn sec" id="catVoltar">Voltar</button></div>`,
+    true,
+  );
   $("#catVoltar").onclick = fecharModal;
   $$("#modal [data-cat]").forEach(
     (b) =>

@@ -42,7 +42,7 @@ with sync_playwright() as pw:
         p.locator(seletor).first.tap()
         p.wait_for_function('() => (!navegando && !agendado)')
     print("Revisão 12.1 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===18.1")
+    assert ev("REVISAO_APP===19")
     # Forma real dos cartões do dono (números conferidos pela coordenação em
     # 17/12/2026) e os quatro casos pedidos: paga a aguardar ciclo, vencida,
     # mínimo zero e sem fatura; mais um cartão manual sem limites.

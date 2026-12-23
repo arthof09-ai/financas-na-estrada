@@ -591,7 +591,11 @@ function persistir() {
     );
   }
 }
+// Revisão 19: quantas vezes se guardou; o pulso do botão confirma só um
+// guardar que aconteceu mesmo (movimento.js).
+let vezesGuardado = 0;
 function guardar() {
+  vezesGuardado++;
   cacheDados = null;
   revisaoLocal++;
   pendente = !DEMO;
@@ -1118,7 +1122,12 @@ async function confirmarTxBanco(id, btn, auto = false) {
     bancoPendentes = bancoPendentes.filter((t) => t.id !== id);
     if (DEMO) guardar();
     if (!auto) {
+      // A confirmação pode esperar a rede: o pulso vem só quando deu certo,
+      // no lugar onde o botão está agora.
+      const b = $(`[data-conf-tx="${CSS.escape(id)}"]`);
+      const lugar = b?.getBoundingClientRect();
       render();
+      pulsarGuardado(b, lugar);
       toast("Movimentação confirmada");
     }
   } catch {

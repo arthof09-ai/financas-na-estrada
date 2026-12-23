@@ -42,7 +42,7 @@ with sync_playwright() as pw:
         p.locator(seletor).first.tap()
         p.wait_for_function('() => (!navegando && !agendado)')
     print("Revisão 9 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===18.1")
+    assert ev("REVISAO_APP===19")
     paleta=ev("coresInstituicoes")
     assert len(paleta)==len(set(paleta.values()))==48
     assert ev("""marcasBancarias.every(([k,banco])=>{

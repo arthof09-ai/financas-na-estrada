@@ -134,7 +134,16 @@ function fecharTudo() {
   fecharModal();
   fecharFolha();
 }
+// Revisão 19 (item 38) · o OK do teclado no campo do valor só fecha o teclado.
+// No Chrome de Android, sem enterkeyhint, a tecla "Próximo" salta sozinha para
+// o campo seguinte (a nota) e a página nem recebe a tecla. Com
+// enterkeyhint="done", ela chega aqui como Enter e basta largar o campo.
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.matches?.('input[enterkeyhint="done"]')) {
+    e.preventDefault();
+    e.target.blur();
+    return;
+  }
   const el = $("#modal.aberto") || $("#folha.aberto");
   if (!el) return;
   if (e.key === "Escape")

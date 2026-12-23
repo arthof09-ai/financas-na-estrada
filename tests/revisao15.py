@@ -96,7 +96,7 @@ with sync_playwright() as pw:
         p.wait_for_timeout(50)
     p.wait_for_timeout(300)
     ev = p.evaluate
-    assert ev("REVISAO_APP===18.1 && ENTRADA_APPLE==='auto'")
+    assert ev("REVISAO_APP===19 && ENTRADA_APPLE==='auto'")
     assert p.locator("#btnLoginGoogle").is_visible() and p.locator("#btnLoginGoogle").inner_text().strip() == "Entrar com Google"
     assert not p.locator("#btnLoginApple").is_visible()
     assert ev("!!$('#btnLoginApple')"), "o código do botão fica (nada se tira)"

@@ -782,8 +782,11 @@ function toast(msg) {
 }
 
 /* ---------- modal genérico ---------- */
-function abrirModal(html) {
+// Revisão 19: as janelas entram com uma máscara curta. As de uso frequente
+// (direto = true) e todas as folhas do + abrem prontas, sem efeito de entrada.
+function abrirModal(html, direto = false) {
   $("#modal").innerHTML = html;
+  $("#modal").classList.toggle("direto", direto);
   $("#modal").classList.add("aberto");
   $("#fundoModal").classList.add("aberto");
   prepararDialogo($("#modal"));
@@ -795,9 +798,12 @@ function fecharModal() {
   registrarNavegacao();
 }
 function confirmar(titulo, texto, rotuloBtn, aoConfirmar) {
-  abrirModal(`<h3>${esc(titulo)}</h3><p>${esc(texto)}</p>
+  abrirModal(
+    `<h3>${esc(titulo)}</h3><p>${esc(texto)}</p>
     <div class="modal-botoes"><button class="btn sec" id="mCanc">Voltar</button>
-    <button class="btn perigo" id="mConf">${esc(rotuloBtn || "Confirmar")}</button></div>`);
+    <button class="btn perigo" id="mConf">${esc(rotuloBtn || "Confirmar")}</button></div>`,
+    true,
+  );
   $("#mCanc").onclick = fecharModal;
   $("#mConf").onclick = () => {
     fecharModal();
@@ -1176,7 +1182,8 @@ function renderLancamentos() {
 function classificarPix(id) {
   const p = S.pix.find((x) => x.id === id);
   if (!p) return;
-  abrirModal(`<h3>Classificar Pix de ${fmt(p.restante)}</h3>
+  abrirModal(
+    `<h3>Classificar Pix de ${fmt(p.restante)}</h3>
     <p class="pequeno">${rotuloDia(p.data)} · ${esc(p.hora || "")}${p.nota ? " · " + esc(p.nota) : ""}<br>De onde veio este dinheiro?</p>
     <div class="grade-fontes">
       ${fontesNovas()
@@ -1187,7 +1194,9 @@ function classificarPix(id) {
         .join("")}
       <button class="fonte-btn" data-f="gasto">Foi um gasto<small>dinheiro que saiu</small></button>
     </div>
-    <div class="modal-botoes"><button class="btn sec" id="mCanc">Voltar</button></div>`);
+    <div class="modal-botoes"><button class="btn sec" id="mCanc">Voltar</button></div>`,
+    true,
+  );
   $("#mCanc").onclick = fecharModal;
   $$("#modal [data-f]").forEach(
     (b) =>
@@ -1212,11 +1221,14 @@ function dividirPix(id) {
     <input type="number" inputmode="decimal" min="0" step="0.01" data-parte="${f}" placeholder="0,00"></div>`,
     )
     .join("");
-  abrirModal(`<h3>Dividir Pix de ${fmt(p.restante)}</h3>
+  abrirModal(
+    `<h3>Dividir Pix de ${fmt(p.restante)}</h3>
     <p class="pequeno">Escreva quanto foi de cada fonte. A soma não pode passar do Pix. O que sobrar continua aqui para classificar depois.</p>
     ${linhas}
     <p class="medio" id="divSoma">Soma: ${fmt(0)} de ${fmt(p.restante)}</p>
-    <div class="modal-botoes"><button class="btn sec" id="mCanc">Voltar</button><button class="btn" id="mDiv">Dividir</button></div>`);
+    <div class="modal-botoes"><button class="btn sec" id="mCanc">Voltar</button><button class="btn" id="mDiv">Dividir</button></div>`,
+    true,
+  );
   const inputs = $$("#modal [data-parte]");
   const atualiza = () => {
     const s = r2(
@@ -1304,8 +1316,9 @@ function editarLancamento(id) {
   const l = S.lancamentos.find((x) => x.id === id);
   if (!l) return;
   const f = FONTES[l.fonte] || FONTES.outros;
-  abrirModal(`<h3>${esc(f.nome)}</h3>
-    <div class="campo"><label>Valor (R$)</label><input id="eValor" type="number" inputmode="decimal" min="0" step="0.01" value="${l.valor}"></div>
+  abrirModal(
+    `<h3>${esc(f.nome)}</h3>
+    <div class="campo"><label>Valor (R$)</label><input id="eValor" type="number" inputmode="decimal" enterkeyhint="done" min="0" step="0.01" value="${l.valor}"></div>
     <div class="campo"><label>Data</label><input id="eData" type="date" value="${l.data}"></div>
     ${
       l.fonte !== "gasto" &&
@@ -1334,7 +1347,9 @@ function editarLancamento(id) {
         : ""
     }
     <div class="campo"><label>Nota</label><input id="eNota" type="text" maxlength="200" value="${esc(l.nota || "")}"></div>
-    <div class="modal-botoes"><button class="btn perigo" id="eApagar">Apagar</button><button class="btn sec" id="eCanc">Voltar</button><button class="btn" id="eSalvar">Salvar</button></div>`);
+    <div class="modal-botoes"><button class="btn perigo" id="eApagar">Apagar</button><button class="btn sec" id="eCanc">Voltar</button><button class="btn" id="eSalvar">Salvar</button></div>`,
+    true,
+  );
   $("#eCanc").onclick = fecharModal;
   $("#eSalvar").onclick = () => {
     const v = parseFloat($("#eValor").value.replace(",", "."));
@@ -2756,6 +2771,7 @@ function renderPerfil() {
       CHAVE + ".pluggy",
       JSON.stringify({ pluggyId: $("#pPluggyId").value.trim() }),
     );
+    vezesGuardado++;
     toast("Identificador salvo neste aparelho");
   };
   $("#pExportar").onclick = exportarBackup;
@@ -2825,7 +2841,7 @@ function folhaValor(fonte) {
     <div class="valores-rapidos" id="chipsValor">
       ${[1, 5, 10, 50, 100, 200].map((v) => `<button type="button" data-v="${v}">R$ ${v}</button>`).join("")}
     </div>
-    <div class="campo"><label>${fonte === "gasto" ? "Valor do gasto" : "Valor a adicionar"} (R$)</label><input id="vCustom" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
+    <div class="campo"><label>${fonte === "gasto" ? "Valor do gasto" : "Valor a adicionar"} (R$)</label><input id="vCustom" type="number" inputmode="decimal" enterkeyhint="done" min="0" step="0.01" placeholder="0,00"></div>
     ${ehGasto ? "" : `<div class="campo"><label>Como recebeu</label><div class="seg" id="vForma"><button type="button" data-forma="pix" class="sel">Pix</button><button type="button" data-forma="dinheiro">Dinheiro</button></div></div>`}
     ${
       fonte === "ajuste"
@@ -2994,7 +3010,7 @@ function folhaBolo() {
 function folhaPix() {
   abrirFolha(`<h3>Pix recebido</h3>
     <p class="pequeno">O Pix fica guardado em <b>A confirmar</b> (Lançamentos) para você dizer de onde veio — ou dividir entre fontes. Ele só entra na diária depois de classificado.</p>
-    <div class="campo"><label>Valor (R$)</label><input id="pValor" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
+    <div class="campo"><label>Valor (R$)</label><input id="pValor" type="number" inputmode="decimal" enterkeyhint="done" min="0" step="0.01" placeholder="0,00"></div>
     <div class="campo"><label>Quem mandou / nota</label><input id="pNota" type="text" maxlength="200" placeholder="Ex.: nome de quem pagou"></div>
     <div class="campo"><label>Dia</label><input id="pData" type="date" value="${diaDaFolha()}"></div><div class="campo"><label>Hora da operação</label><input id="pHora" type="time" value="${horaDaOperacao(diaDaFolha())}"></div>
     <div class="modal-botoes"><button class="btn sec" id="fVolta">Voltar</button><button class="btn" id="fConf">Salvar Pix</button></div>`);
@@ -3075,7 +3091,7 @@ let sb = null,
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
 const BUILD_APP = 40,
-  REVISAO_APP = 18.1;
+  REVISAO_APP = 19;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), {

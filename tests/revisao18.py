@@ -64,7 +64,7 @@ with sync_playwright() as pw:
     p.goto(DEMO)
     p.wait_for_selector(".hero")
     ev = p.evaluate
-    assert ev("REVISAO_APP===18.1")
+    assert ev("REVISAO_APP===19")
     # Histórico com lançamentos antigos Uber/99 (importados da folha) e novos.
     ev("""(()=>{
       S.lancamentos.push(

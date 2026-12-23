@@ -2980,3 +2980,110 @@ a.pagar-banco {
   min-height: 42px;
   text-decoration: none;
 }
+/* Revisão 19 · microinterações por cima do que existe (movimento.js). Nenhuma
+   regra daqui muda posição, tamanho ou ordem; tudo termina no estado de
+   sempre e nada recebe toques. */
+@keyframes pulso-guardado {
+  30% {
+    transform: scale(0.94);
+  }
+  65% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 5px #0875582e;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes pulso-copia {
+  30% {
+    transform: scale(0.94);
+    opacity: 1;
+  }
+  65% {
+    transform: scale(1.06);
+    opacity: 1;
+    box-shadow: 0 0 0 5px #0875582e;
+  }
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+@keyframes sumir {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes focar-icone {
+  from {
+    filter: blur(3px);
+    transform: scale(0.86);
+  }
+}
+/* A parte de cima já se vê no primeiro quadro; a máscara desce o resto.
+   Ela só existe durante a animação, para não cortar sombras depois. */
+@keyframes revelar {
+  from {
+    -webkit-mask: linear-gradient(#000 40%, transparent 60%) 0 72% / 100% 250%
+      no-repeat;
+    mask: linear-gradient(#000 40%, transparent 60%) 0 72% / 100% 250% no-repeat;
+  }
+  to {
+    -webkit-mask: linear-gradient(#000 40%, transparent 60%) 0 0 / 100% 250%
+      no-repeat;
+    mask: linear-gradient(#000 40%, transparent 60%) 0 0 / 100% 250% no-repeat;
+  }
+}
+@keyframes assentar {
+  35% {
+    transform: translateY(-7px);
+  }
+  70% {
+    transform: translateY(1px);
+  }
+}
+.pulso-guardado {
+  animation: pulso-guardado 0.32s ease-out;
+}
+.pulso-copia {
+  position: fixed;
+  z-index: 118;
+  margin: 0;
+  pointer-events: none;
+  animation: pulso-copia 0.32s ease-out forwards;
+}
+body.trocando::after {
+  content: "";
+  position: fixed;
+  z-index: 39;
+  inset: 0;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  animation: sumir 0.2s ease-out forwards;
+}
+body.trocando :is(.barra-baixo, #menuSecoes) [aria-current] svg {
+  animation: focar-icone 0.2s ease-out;
+}
+.revelar,
+#modal.aberto:not(.direto),
+#toast.visivel,
+:is(#avisoNuvem, #recuperacao, #avisoLegado):not([hidden]) {
+  animation: revelar 0.2s ease-out;
+}
+.assentar {
+  animation: assentar 0.34s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+@media (min-width: 991px) {
+  body.trocando::after {
+    left: var(--side);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+  }
+}

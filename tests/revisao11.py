@@ -46,7 +46,7 @@ with sync_playwright() as pw:
     def sem_agregador():
         assert "pluggy" not in p.inner_text("body").lower()
     print("Revisão 11 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===18.1")
+    assert ev("REVISAO_APP===19")
     # Item 23: só "Estrada" fica verde no nome ao lado da logo.
     assert ev("""$$('.brand > span').every(s=>s.innerHTML.replace(/\\s+/g,' ')==='Finanças<br>na <em>Estrada</em>') &&
       $$('.brand em').every(e=>e.textContent==='Estrada' && getComputedStyle(e).color!==getComputedStyle(e.parentElement).color)""")
